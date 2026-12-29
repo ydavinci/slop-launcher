@@ -14,12 +14,14 @@ const Tracker = require('./tracker');
 const steam = require('./steam');
 const gameInfo = require('./info');
 const { Achievements, RateLimited, statsDir, STATS_FILE } = require('./achievements');
+const { Extensions, TYPES } = require('./extensions');
 const Desktop = require('./desktop');
 const formerly = require('./formerly');
 const { folderSize, parseArgs, isInside, exists, cleanName } = require('./util');
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'slopimg', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
+  { scheme: 'slopext', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
 ]);
 
 app.setAppUserModelId('com.slop.launcher'); // same id as the installed shortcut, needed for notifications
@@ -67,6 +69,7 @@ const DEFAULTS = {
 let win;
 let store;
 let achievements;
+let extensions;
 let paths;
 const tracker = new Tracker();
 let scanning = false;
@@ -114,6 +117,7 @@ function snapshot() {
     collections: store.data.collections,
     history: store.data.history,
     recentUnlocks: achievements.recent(Object.values(store.data.games).filter((g) => !g.missing)),
+    extensions: extensions.list(),
     steamAccounts,
     steamFound: !!steamRoot,
     packaged: app.isPackaged,
@@ -850,6 +854,30 @@ const api = {
   addAchievement: (id, name, desc) => achievements.add(game(id), name, desc),
   removeAchievement: (id, achId) => achievements.remove(game(id), String(achId)),
 
+  /* extensions */
+  refreshExtensions: () => extensions.refresh(),
+  installExtension: (id) => extensions.install(String(id)),
+  removeExtension: (id) => extensions.remove(String(id)),
+  /** A request from an extension's page. The window passes it on together with the id of the page it came from. */
+  async askExtension(id, method, ...args) {
+    const ways = {
+      fetch: (url) => extensions.fetch(id, String(url)),
+      get: (key) => extensions.get(id, String(key)),
+      set: (key, value) => extensions.set(id, String(key), value),
+      open: async (url) => void (await shell.openExternal(extensions.link(id, String(url)))),
+      start: async (name) => {
+        const menus = [process.env.APPDATA, process.env.ProgramData].filter(Boolean).map((p) => path.join(p, 'Microsoft', 'Windows', 'Start Menu', 'Programs'));
+        const shortcut = await extensions.program(id, String(name), menus);
+        if (!shortcut) return false;
+        const problem = await shell.openPath(shortcut);
+        if (problem) throw new Error(problem);
+        return true;
+      },
+    };
+    if (!Object.hasOwn(ways, method)) throw new Error(`Unknown call ${method}`);
+    return ways[method](...args);
+  },
+
   /* covers */
   searchCovers: (query) => covers.search(String(query || '').trim(), store.data.settings.steamGridDbKey),
 
@@ -1210,6 +1238,32 @@ app.whenReady().then(async () => {
     },
   });
 
+  extensions = new Extensions(path.join(root, 'extensions'), {
+    changed: notify,
+    local: app.isPackaged ? null : path.join(__dirname, '..', 'extensions'), // work on extensions without publishing them
+  });
+  if (extensions.due() && store.data.settings.autoFetchCovers) extensions.refresh().catch(() => {}); // offline: tried again next start
+
+  protocol.handle('slopext', async (req) => {
+    try {
+      const u = new URL(req.url);
+      const name = u.pathname.slice(1);
+      if (u.hostname !== 'kit') {
+        const { body, headers } = await extensions.serve(u.hostname, name);
+        return new Response(body, { headers });
+      }
+      const type = path.extname(name) === '.woff2' ? 'font/woff2' : TYPES[path.extname(name)];
+      const dir = type === 'font/woff2' ? 'fonts' : 'kit';
+      if (!type || name !== path.basename(name)) throw new Error('No such file');
+      // The pages have no origin of their own, so fonts need CORS approval.
+      return new Response(await fsp.readFile(path.join(__dirname, 'renderer', dir, name)), {
+        headers: { 'Content-Type': type, 'Access-Control-Allow-Origin': '*' },
+      });
+    } catch {
+      return new Response('Not found', { status: 404 });
+    }
+  });
+
   protocol.handle('slopimg', async (req) => {
     const u = new URL(req.url);
     const base = { covers: paths.covers, heroes: paths.heroes, icons: paths.icons, motion: paths.motion }[u.hostname];
@@ -1254,6 +1308,7 @@ app.on('before-quit', () => {
   statsWatch?.close();
   store?.flush();
   achievements?.flush();
+  extensions?.store.flush();
 });
 
 app.on('window-all-closed', () => app.quit());

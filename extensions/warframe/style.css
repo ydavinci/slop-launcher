@@ -1,0 +1,264 @@
+#tabs {
+  display: flex;
+}
+#tabs button {
+  flex: 1;
+  padding: 0 8px;
+}
+#view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 26px;
+  margin-top: 16px;
+}
+section {
+  min-width: 0;
+}
+section > h3 {
+  margin: 0 4px 10px;
+}
+.group-head {
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 0 4px 10px;
+}
+.panel > .group-head {
+  margin-inline: 0;
+}
+.s {
+  font-size: 12.5px;
+  font-weight: 450;
+  color: var(--text-3);
+}
+time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.cell time,
+.cell > .s {
+  flex: none;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+/* world */
+.cycles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(98px, 1fr));
+  gap: 8px;
+}
+.cycle {
+  display: grid;
+  gap: 1px;
+  padding: 11px 10px;
+  border-radius: 16px;
+  background: var(--fill);
+}
+.cycle b {
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--tint);
+}
+.cycle time {
+  font-size: 13px;
+  color: var(--text-2);
+}
+.tier {
+  flex: none;
+  width: 58px;
+  font-weight: 620;
+  color: var(--tint);
+}
+
+/* mastery */
+.bars {
+  display: grid;
+  gap: 2px;
+  margin: 0 -8px;
+}
+.bar {
+  display: grid;
+  grid-template-columns: 88px 1fr 66px;
+  gap: 12px;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: 10px;
+  font-size: 13px;
+  text-align: left;
+}
+.bar .s {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.bar:hover,
+.bar.on {
+  background: var(--fill-2);
+}
+.track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--fill-2);
+  overflow: hidden;
+}
+.track i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--tint);
+}
+.find {
+  flex: 1;
+  min-width: 130px;
+  max-width: 240px;
+}
+.gear {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+}
+.item {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+  padding: 8px 12px 8px 8px;
+  border-radius: 14px;
+  background: var(--fill);
+}
+.item img {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+}
+.clip {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* AlecaFrame */
+.tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: -8px -10px 12px;
+}
+.tile {
+  display: grid;
+  padding: 8px 12px;
+  border-radius: 12px;
+  text-align: left;
+}
+.tile b {
+  font-size: 18px;
+  font-weight: 660;
+  letter-spacing: -0.02em;
+}
+.tile:hover,
+.tile.on {
+  background: var(--fill-2);
+}
+#chart svg {
+  display: block;
+}
+.line {
+  fill: none;
+  stroke: var(--tint);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.area {
+  fill: var(--tint);
+  opacity: 0.12;
+}
+.cross[hidden] {
+  display: none;
+}
+.cross path {
+  stroke: var(--text-3);
+}
+.cross circle {
+  fill: var(--tint);
+}
+#chart text {
+  font-size: 12px;
+  fill: var(--text-3);
+}
+.plat {
+  flex: none;
+  min-width: 44px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.fine {
+  margin: 0 4px 12px;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+/* connecting an account */
+.connect {
+  padding: 20px 22px;
+  border-radius: 24px;
+  background: var(--fill);
+}
+.connect > h3 {
+  margin: 0 0 6px;
+}
+.connect p,
+.connect li {
+  color: var(--text-2);
+}
+.connect ol {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 16px;
+  padding-left: 20px;
+}
+.connect b {
+  color: var(--text);
+}
+.connect .fine {
+  margin: 10px 0 0;
+  color: var(--text-3);
+}
+.ask {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.ask .field {
+  flex: 1;
+  min-width: 0;
+}
+.link {
+  color: var(--tint);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.problem {
+  color: var(--danger) !important;
+}
+.problem:empty {
+  display: none;
+}
+.ask + .problem {
+  margin-top: 10px;
+}
+.more {
+  margin-top: 12px;
+}
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.foot span {
+  margin-right: auto;
+  padding-left: 4px;
+}

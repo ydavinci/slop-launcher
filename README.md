@@ -56,6 +56,19 @@ To update, quit the launcher from its tray icon and run the newer installer. You
 
 The launcher never unlocks anything on Steam.
 
+### Extensions for single games
+
+Optional additions to the page of one game. Nothing is downloaded until you install one under **Extensions**, and you see beforehand which addresses it uses.
+
+**Warframe**
+
+- **World**: day and night in the open areas, void fissures, sortie, archon hunt, Baro Ki'Teer, alerts and invasions
+- **Mastery**: what you have mastered, started and still miss, from your public profile
+- **Trades**: platinum, ducats and more over time, and your trade history, through a share link from [AlecaFrame](https://docs.alecaframe.com/)
+- **Relics**: which of your relics are worth opening at current prices, through the same link
+
+It never reads the game's memory and never asks for your password.
+
 ### See where your time went
 
 <img src="docs/slop-stats.jpg" alt="Play time per day over a month">
@@ -110,9 +123,9 @@ What games take up on each drive, and which large ones nobody has played for six
 
 **Change cover** lets you search and pick another one at any time. **Change background** does the same for the wide image behind a game's page: it finds Steam's artwork and screenshots, and SteamGridDB's backgrounds if you added a key. A background you chose stays when you change the cover.
 
-**What goes online.** Looking up covers, backgrounds, details and achievements sends the game's name or Steam number to the Steam store, and to SteamGridDB if you added a key. Clips stream from Steam. Both can be turned off in Settings. Steam's own files are only read, never changed.
+**What goes online.** Looking up covers, backgrounds, details and achievements sends the game's name or Steam number to the Steam store, and to SteamGridDB if you added a key. Clips stream from Steam. Both can be turned off in Settings. The list of extensions comes from this repository, and an installed extension contacts only the addresses shown before you install it. Steam's own files are only read, never changed.
 
-**Where data lives.** `%APPDATA%\Slop Launcher` holds `library.json`, `achievements.json`, covers, icons and save backups. Your SteamGridDB key is in `library.json` too, so leave it out when you share that file.
+**Where data lives.** `%APPDATA%\Slop Launcher` holds `library.json`, `achievements.json`, covers, icons, extensions and save backups. Your SteamGridDB key is in `library.json` too, so leave it out when you share that file. Accounts you connect to an extension are in `extensions\data`.
 
 ## Development
 
@@ -128,7 +141,8 @@ npm start
 | Command | What it does |
 |---|---|
 | `npm start` | Runs the app from source. It shares its library with the installed app |
-| `npm test` | Unit tests for scanning, Steam, achievements, sizes, saves and storage |
+| `npm test` | Unit tests for scanning, Steam, achievements, extensions, sizes, saves and storage |
+| `npm run extensions` | Updates the catalogue after a change to an extension |
 | `npm run dist` | Builds the installer into `dist\` |
 | `npm run smoke` | Starts the built app once with test data and checks that it works |
 
@@ -141,6 +155,7 @@ flowchart LR
   Main --> Scanner["scanner.js<br>finds games"]
   Main --> Steam["steam.js<br>reads Steam"]
   Main --> Ach["achievements.js<br>lists and unlocks"]
+  Main --> Ext["extensions.js<br>installs and limits extensions"]
   Main --> Tracker["tracker.js<br>play time"]
   Main --> Saves["saves.js<br>backups"]
   Main --> Online["covers.js, info.js<br>covers and details"]
@@ -155,6 +170,8 @@ flowchart LR
 | `app.js` | Library, game page, settings and dialogs |
 | `insights.js` | Stats, year in review, storage, collections and screenshots |
 | `achievements.js` | Achievements on the game page and in Stats, and the unlock banner |
+| `extensions.js` | The Extensions page, and the bridge to an extension's page |
+| `kit/` | What every extension gets: the launcher's look and `Slop`, its way to ask for things |
 | `quick.js` | The quick launch window |
 | `glass.js` | Liquid glass: a bend map per control, used in an SVG `backdrop-filter`, with the optics of the system material |
 | `ambient.js` | Background and accent colour, taken from the current game's artwork |
@@ -162,6 +179,21 @@ flowchart LR
 | `preview.js` | Moving covers |
 
 </details>
+
+### Writing an extension
+
+An extension is a folder in [`extensions`](extensions) with an `index.html` and an `extension.json`. The page runs in a sandboxed frame: no access to files, the library or the network. It asks the launcher through `Slop` (see [`kit.js`](src/renderer/kit/kit.js)), which allows only what `extension.json` lists:
+
+| Field | Meaning |
+|---|---|
+| `appids` | Steam numbers of the games it belongs to |
+| `connect` | Addresses it may read |
+| `images` | Addresses it may show pictures from |
+| `links` | Addresses it may open in the browser, after a click |
+| `programs` | Start menu entries it may start, after a click |
+| `api` | Version of this interface, now `1` |
+
+When run from source, the launcher takes extensions from this folder. Raise `version` and run `npm run extensions` after a change. Launchers in use offer the update once it is on `main`.
 
 ### Pipelines
 
@@ -181,4 +213,4 @@ git push --follow-tags
 
 ## Credits
 
-The typeface is [Inter](https://rsms.me/inter/), bundled under the [SIL Open Font License](src/renderer/fonts/Inter-LICENSE.txt). Game artwork in the screenshots belongs to its publishers, and the play times shown are made up. This project is not affiliated with Valve, Steam or SteamGridDB.
+The typeface is [Inter](https://rsms.me/inter/), bundled under the [SIL Open Font License](src/renderer/fonts/Inter-LICENSE.txt). Game artwork in the screenshots belongs to its publishers, and the play times shown are made up. This project is not affiliated with Valve, Steam or SteamGridDB, nor with Digital Extremes or AlecaFrame. World data comes from Warframe, item data from [WFCD](https://github.com/WFCD), prices from [warframe.market](https://warframe.market).

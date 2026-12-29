@@ -54,7 +54,7 @@ async function main() {
     await cmd('Runtime.enable'); // also reports errors from before we connected
 
     const found = await until('the game to be found', () => js(`S.packaged && S.games.length === 1 && document.body.innerText.includes(S.games[0].name) && S.games[0].name`));
-    for (const view of ['stats', 'storage', 'all']) {
+    for (const view of ['stats', 'storage', 'extensions', 'all']) {
       await js(`showView('${view}')`);
       await wait(500);
     }

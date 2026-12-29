@@ -4,11 +4,12 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; img-src 'self' slopimg: https: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; media-src slopimg: https://*.steamstatic.com https://*.steamgriddb.com; connect-src 'none'"
+      content="default-src 'self'; img-src 'self' slopimg: https: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; media-src slopimg: https://*.steamstatic.com https://*.steamgriddb.com; connect-src 'none'; frame-src slopext:"
     />
     <title>Slop Launcher</title>
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="achievements.css" />
+    <link rel="stylesheet" href="extensions.css" />
   </head>
   <body>
     <div class="ambient" id="ambient" aria-hidden="true"></div>
@@ -36,6 +37,7 @@
     <script src="preview.js"></script>
     <script src="insights.js"></script>
     <script src="achievements.js"></script>
+    <script src="extensions.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

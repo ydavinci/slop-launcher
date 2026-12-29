@@ -1,0 +1,20 @@
+{
+  "name": "Warframe",
+  "game": "Warframe",
+  "description": "World timers and void fissures, your mastery progress, and your platinum, trades and relics from AlecaFrame.",
+  "version": "1.0.0",
+  "api": 1,
+  "appids": [230410],
+  "connect": [
+    "https://api.warframe.com/cdn/",
+    "https://api.warframestat.us/items/",
+    "https://api.warframestat.us/solNodes",
+    "https://drops.warframestat.us/data/relics.json",
+    "https://api.warframe.market/v1/tools/ducats",
+    "https://api.warframe.market/v2/items",
+    "https://stats.alecaframe.com/api/stats/public"
+  ],
+  "images": ["https://raw.githubusercontent.com/wfcd/warframe-items/"],
+  "links": ["https://www.warframe.com/", "https://docs.alecaframe.com/", "https://warframe.market/items/"],
+  "programs": ["AlecaFrame"]
+}

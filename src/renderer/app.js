@@ -113,6 +113,7 @@ const I = {
   trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12.5a1.5 1.5 0 0 0 1.5 1.5h7a1.5 1.5 0 0 0 1.5-1.5L18 7M9 7V4.5h6V7"/></svg>',
   minus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></svg>',
   restore: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5M4 4v4.5h4.5"/></svg>',
+  puzzle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 8.5h4.2a2.4 2.4 0 1 1 4.6 0H17v4.2a2.4 2.4 0 1 1 0 4.6v3.2H4z"/></svg>',
   ext: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></svg>',
 };
 
@@ -127,6 +128,7 @@ const S = {
   collections: [],
   history: [],
   recentUnlocks: [],
+  extensions: [],
   steamAccounts: [],
   filter: { status: '', genre: '' },
   range: 'week',
@@ -153,6 +155,7 @@ const VIEWS = {
 const PAGES = {
   stats: { label: 'Stats', icon: I.chart, html: () => statsHtml() },
   storage: { label: 'Storage', icon: I.disk, html: () => storageHtml() },
+  extensions: { label: 'Extensions', icon: I.puzzle, html: () => extensionsHtml(), count: () => S.extensions.filter((x) => x.update).length },
 };
 
 /** Any view by name, including collections ("c:<id>"). */
@@ -236,7 +239,7 @@ function renderSidebar() {
     .join('');
   const item = (k, v, count = '') => `<button class="nav-item ${S.view === k ? 'active' : ''}" data-view="${k}" data-key="nav-${k}" ${S.view === k ? 'aria-current="page"' : ''}>
         ${v.icon}<span class="clip">${esc(v.label)}</span><span class="count">${count}</span></button>`;
-  const pages = Object.entries(PAGES).map(([k, v]) => item(k, v)).join('');
+  const pages = Object.entries(PAGES).map(([k, v]) => item(k, v, v.count?.() || '')).join('');
   const cols = S.collections
     .map((c) => item(`c:${c.id}`, viewOf(`c:${c.id}`), S.games.filter(viewOf(`c:${c.id}`).filter).length || ''))
     .join('');
@@ -508,6 +511,7 @@ function renderDetail() {
 
       <div class="groups">
         <div class="stack s-info">
+          ${extensionHtml(g)}
           ${aboutHtml(g)}
           ${achievementsHtml(g, d)}
           <section class="group" data-key="saves"><h2>Saves</h2>${savesHtml(g, d)}</section>
@@ -715,6 +719,7 @@ function closeDetail(view) {
       S.view = view;
       S.filter = { status: '', genre: '' };
       if (view === 'storage') loadDrives();
+      if (view === 'extensions') lookForExtensions();
     }
     render();
     lib.scrollTop = view ? 0 : libScroll;
@@ -729,6 +734,7 @@ function showView(view) {
   if (S.selected) return closeDetail(view);
   if (S.view === view) return lib.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'auto' : 'smooth' });
   if (view === 'storage') loadDrives();
+  if (view === 'extensions') lookForExtensions();
   S.filter = { status: '', genre: '' };
   flip(lib, '.card', () => {
     S.view = view;

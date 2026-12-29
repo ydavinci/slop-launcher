@@ -1,0 +1,53 @@
+{
+  "extensions": [
+    {
+      "id": "warframe",
+      "name": "Warframe",
+      "game": "Warframe",
+      "description": "World timers and void fissures, your mastery progress, and your platinum, trades and relics from AlecaFrame.",
+      "version": "1.0.0",
+      "api": 1,
+      "appids": [
+        230410
+      ],
+      "connect": [
+        "https://api.warframe.com/cdn/",
+        "https://api.warframestat.us/items/",
+        "https://api.warframestat.us/solNodes",
+        "https://drops.warframestat.us/data/relics.json",
+        "https://api.warframe.market/v1/tools/ducats",
+        "https://api.warframe.market/v2/items",
+        "https://stats.alecaframe.com/api/stats/public"
+      ],
+      "images": [
+        "https://raw.githubusercontent.com/wfcd/warframe-items/"
+      ],
+      "links": [
+        "https://www.warframe.com/",
+        "https://docs.alecaframe.com/",
+        "https://warframe.market/items/"
+      ],
+      "programs": [
+        "AlecaFrame"
+      ],
+      "files": {
+        "app.js": {
+          "sha256": "ce55980abb917692321859ad56f920a9c5dbe3bd3198655980b4ebdae0bbbe4d",
+          "size": 25940
+        },
+        "data.js": {
+          "sha256": "ae701a60c5c4c5877e362ccf7fa48b68353e00c4e9c7cbf5ae3907b1ada45596",
+          "size": 14108
+        },
+        "index.html": {
+          "sha256": "05d41540c0184591609047379227ea1e8546e52b80c9091e24aabe225b70a6ca",
+          "size": 479
+        },
+        "style.css": {
+          "sha256": "329fd86f871288db03781f05853c46cc9badca53cfb1d6d6b76915d3f064684e",
+          "size": 3891
+        }
+      }
+    }
+  ]
+}
