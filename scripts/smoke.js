@@ -62,8 +62,8 @@ async function main() {
     console.log(`Smoke test passed: the packaged app started and found "${found}".`);
   } finally {
     if (child.pid) spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
-    await wait(500);
-    fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+    // On a busy computer the last process of the app lets go of its folder a little later.
+    await until('the test folder to be free', () => (fs.rmSync(tmp, { recursive: true, force: true }), true), 20000);
   }
 }
 

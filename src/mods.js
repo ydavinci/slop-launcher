@@ -61,12 +61,14 @@ const othersOn = (text) => new RegExp(`^[ \\t]*Game[ \\t]+citadel/(?!${FOLDER}\\
 const pauseOthers = (text) => text.replace(new RegExp(`^([ \\t]*)(Game[ \\t]+citadel/(?!${FOLDER}\\b)\\S)`, 'gm'), `$1${PAUSED}$2`);
 const wakeOthers = (text) => text.replaceAll(PAUSED, '');
 
-/** The file as it has to be for playing with or without mods. */
-function gameinfoFor(text, mode, ours) {
+/** The file as it has to be for playing with or without mods. @param theirs whether the mods of other managers load too */
+function gameinfoFor(text, mode, ours, theirs = true) {
   const clean = wakeOthers(dropPath(text));
   if (mode === 'vanilla') return pauseOthers(clean);
-  return ours ? addPath(clean) : clean;
+  const rest = theirs ? clean : pauseOthers(clean);
+  return ours ? addPath(rest) : rest;
 }
+const fit = (text, data) => gameinfoFor(text, data.mode, Object.keys(data.mods).length > 0, data.withOthers);
 
 /* --------------------------------------------------------------------- vpk */
 
@@ -183,7 +185,7 @@ async function findVpks(dir) {
 
 const isGameBanana = (u) => u.protocol === 'https:' && (u.hostname === 'gamebanana.com' || u.hostname.endsWith('.gamebanana.com'));
 
-const EMPTY = { mode: null, auto: true, mods: {}, order: [], sets: [], history: [], updates: {}, checkedAt: 0 };
+const EMPTY = { mode: null, auto: true, withOthers: true, mods: {}, order: [], sets: [], history: [], updates: {}, checkedAt: 0 };
 const asList = (v) => [].concat(v).map(String);
 
 class Mods {
@@ -261,7 +263,7 @@ class Mods {
     if (!data.mode) return;
     const file = path.join(this.root(), 'gameinfo.gi');
     const before = await this.info();
-    const after = gameinfoFor(before, data.mode, Object.keys(data.mods).length > 0);
+    const after = fit(before, data);
     if (after === before) return;
     await fsp.copyFile(file, `${file}.before-slop`, fs.constants.COPYFILE_EXCL).catch((e) => e.code !== 'EEXIST' && Promise.reject(e));
     await this.write(file, Buffer.from(after, 'latin1'));
@@ -270,13 +272,23 @@ class Mods {
   /** Game updates and other mod managers rewrite gameinfo.gi. Called before the game starts. */
   async ensure() {
     const data = await this.load();
-    if (data.mode && gameinfoFor(await this.info(), data.mode, Object.keys(data.mods).length > 0) !== (await this.info())) await this.change(() => {});
+    if (!data.mode) return;
+    const info = await this.info();
+    if (fit(info, data) !== info) await this.change(() => {});
   }
 
   /** @param mode 'mods' or 'vanilla', which also pauses the mods of other managers */
   async mode(mode) {
     if (mode !== 'mods' && mode !== 'vanilla') throw new Error('Unknown mode');
     return this.change((data) => void (data.mode = mode));
+  }
+
+  /** Whether the mods of other managers load together with ours. Vanilla pauses them either way. */
+  async loadOthers(on) {
+    return this.change((data) => {
+      data.withOthers = !!on;
+      data.mode ||= 'mods';
+    });
   }
 
   /* files */
@@ -419,7 +431,8 @@ class Mods {
     for (const j of [...this.jobs]) this.cancel(j.id);
     await this.change(async (data) => {
       for (const k of Object.keys(data.mods)) await this.forget(data, k);
-      data.mode = 'mods'; // wakes the others
+      data.mode = 'mods';
+      data.withOthers = true; // wakes them
     });
     const dir = this.dir();
     await fsp.rm(path.join(dir, 'mods.json'), { force: true });
@@ -474,7 +487,8 @@ class Mods {
       const update = data.updates[key] || null;
       list.push({ key, ...about, name: about.label || about.name, on: !!slot, gone: !files, touches: touches(files || []), clash: [], update });
     }
-    for (const o of others) claim(await this.inside(o.file).catch(() => []), o);
+    // Those that are switched off cannot get in the way.
+    for (const o of data.withOthers ? others : []) claim(await this.inside(o.file).catch(() => []), o);
 
     const byKey = new Map(list.map((m) => [m.key, m]));
     const pairs = new Map(); // key -> Map(other -> clash)
@@ -499,6 +513,7 @@ class Mods {
     return {
       mode: data.mode || (othersOn(info) || hasPath(info) ? 'mods' : 'vanilla'),
       auto: data.auto,
+      withOthers: data.withOthers,
       mods: list,
       sets,
       others: others.map(({ pak, mod }) => ({ pak, mod })),

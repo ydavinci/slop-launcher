@@ -57,6 +57,9 @@ const modeHtml = (mode) => `<div class="seg" role="group" aria-label="How to pla
     .map(([k, v]) => `<button class="${mode === k ? 'on' : ''}" aria-pressed="${mode === k}" data-mode="${k}">${v}</button>`)
     .join('')}</div>`;
 
+/** How many mods of other managers load. Launchers before 1.7 cannot switch them off and do not say. */
+const othersIn = (state) => (state.withOthers === false ? 0 : state.others.length);
+
 /** Runs fn each time the page comes into view: the launcher keeps it loaded behind others. */
 const onShow = (fn) => new IntersectionObserver((e) => e.at(-1).isIntersecting && fn()).observe(document.body);
 

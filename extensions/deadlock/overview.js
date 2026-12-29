@@ -7,11 +7,13 @@ let timer;
 
 function draw() {
   if (!state) return morph($('#view'), `<div class="cells"><div class="cell quiet">${problem ? esc(problem) : '<span class="spinner"></span>Looking at your mods'}</div></div>`);
-  const { mode, mods, sets, others, jobs } = state;
+  const { mode, mods, sets, jobs } = state;
+  const theirs = othersIn(state);
   const on = mods.filter((m) => m.on).length;
   const news = mods.filter((m) => m.update).length;
-  const load = [on && count(on, 'mod'), others.length && `${num(others.length)} from another mod manager`].filter(Boolean).join(' and ');
-  const line = mode === 'vanilla' ? 'Deadlock starts without any mods' : load ? `Deadlock starts with ${load}` : 'No mods yet. Find some under Browse';
+  const load = [on && count(on, 'mod'), theirs && `${num(theirs)} from another mod manager`].filter(Boolean).join(' and ');
+  const none = mods.length || state.others.length ? 'Deadlock starts without any mods' : 'No mods yet. Find some under Browse';
+  const line = mode === 'vanilla' || !load ? none : `Deadlock starts with ${load}`;
   const more = [jobs.length && `${count(jobs.length, 'download')} running`, news && `${count(news, 'update')} available`].filter(Boolean).join(', ');
   morph(
     $('#view'),

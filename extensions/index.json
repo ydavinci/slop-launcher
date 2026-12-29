@@ -5,7 +5,7 @@
       "name": "Deadlock",
       "game": "Deadlock",
       "description": "A mod manager with a page of its own: browse GameBanana, install with a click, keep sets of mods, and switch between modded and vanilla.",
-      "version": "1.1.1",
+      "version": "1.2.0",
       "api": 2,
       "appids": [
         1422450
@@ -30,8 +30,8 @@
       ],
       "files": {
         "common.js": {
-          "sha256": "012385736dbb047f96e4d9dd3258fdcbbc0ffe92a0b885b73c90dc26f5d0eccc",
-          "size": 3383
+          "sha256": "fedf210344ff825bb3acd997c43ba22da71764dbb884c67c6cbaad88989fadb2",
+          "size": 3573
         },
         "index.html": {
           "sha256": "70aee652c59d79d28121ed77b1208283abbf304bf08401a202c673e19f91614d",
@@ -42,12 +42,12 @@
           "size": 576
         },
         "mods.js": {
-          "sha256": "26a5b4fd90a474da9221bf8d3b2950c188a6caa34cc52c1aa6a89ddb4328fa9f",
-          "size": 40996
+          "sha256": "cace69cfd2894a6dcfabdb1a9b0a09dd4f24d3be2da759d7991368ec7d5c8ea3",
+          "size": 41449
         },
         "overview.js": {
-          "sha256": "a677b2c26fcf730b876129095f4182c2b3534b6a0d4ca5fd7445156e5bbd5426",
-          "size": 2237
+          "sha256": "0499630f61ead8df45729c02a9a24ae906311bff9abb2fd0ad8517ab1b29de5b",
+          "size": 2309
         },
         "style.css": {
           "sha256": "afae16cdff86e4222191a6a958281f824c148b7b857b3e7fe4f9f32738545c19",

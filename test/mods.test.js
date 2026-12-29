@@ -352,6 +352,42 @@ test('mods that change the same files are pointed out, also those of other manag
   assert.equal(info(), MANAGED);
 });
 
+test('the mods of other managers can be switched off while ours stay on', async () => {
+  fs.writeFileSync(path.join(root, 'gameinfo.gi'), MANAGED);
+  fs.mkdirSync(path.join(root, 'addons'));
+  fs.writeFileSync(path.join(root, 'addons', 'pak03_dir.vpk'), vpk(['a.b']));
+  offer([{ body: pak('a.b') }]);
+  await install(1, 10);
+  const both = info();
+  const paths = () => (info().match(/^[ \t]*Game[ \t]+citadel\/\S+/gm) || []).map((l) => l.trim().split(/\s+/)[1]);
+  assert.ok(paths().length > 1);
+  assert.equal((await mods.state()).mods[0].clash.length, 1);
+
+  await mods.loadOthers(false);
+  assert.deepEqual(paths(), ['citadel/slop_addons']);
+  let s = await mods.state();
+  assert.deepEqual([s.withOthers, s.others.length, s.mods[0].clash.length, s.mode], [false, 1, 0, 'mods']);
+  await mods.mode('vanilla');
+  assert.deepEqual(paths(), []);
+  await mods.mode('mods'); // does not bring them back
+  assert.deepEqual(paths(), ['citadel/slop_addons']);
+  fs.writeFileSync(path.join(root, 'gameinfo.gi'), MANAGED); // their manager puts its lines back
+  await mods.ensure();
+  assert.deepEqual(paths(), ['citadel/slop_addons']);
+
+  running = true;
+  await assert.rejects(mods.loadOthers(true), /Close Deadlock/);
+  running = false;
+  assert.equal((await mods.state()).withOthers, false);
+  await mods.loadOthers(true);
+  assert.equal(info(), both);
+
+  await mods.loadOthers(false);
+  await mods.clear();
+  assert.equal(info(), MANAGED);
+  assert.equal(fs.readdirSync(path.join(root, 'addons')).length, 1);
+});
+
 test('before the game starts, gameinfo.gi is made to fit again', async () => {
   await mods.ensure();
   assert.equal(info(), PLAIN); // nothing was ever chosen

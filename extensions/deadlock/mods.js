@@ -243,7 +243,8 @@ function headHtml() {
   const on = state?.mods.filter((m) => m.on).length || 0;
   const n = { mine: state?.mods.length, sets: state?.sets.length, loads: state?.jobs.length };
   const news = state?.mods.filter((m) => m.update).length;
-  const line = !state ? missing : state.mode === 'vanilla' ? 'All mods are paused, also those of other managers' : `${count(on, 'mod')} on${state.others.length ? `, ${state.others.length} more from another manager` : ''}`;
+  const theirs = state && othersIn(state);
+  const line = !state ? missing : state.mode === 'vanilla' ? 'All mods are paused, also those of other managers' : `${count(on, 'mod')} on${theirs ? `, ${theirs} more from another manager` : ''}`;
   return `<div class="row wrap title"><div class="grow"><h1>Deadlock mods</h1><p class="s">${esc(line)}</p></div>
       ${state ? `${modeHtml(state.mode)}<button class="chip solid play" data-do="play">${I.play}Play</button>` : ''}</div>
     <div class="seg tabs" role="tablist" aria-label="Deadlock mods">${Object.entries(TABS)
@@ -349,6 +350,8 @@ function clashLine(m) {
   return [lost.length && `<div class="warn">Partly hidden by ${say(lost)}</div>`, won.length && `<div class="s">Goes over ${say(won)}</div>`].filter(Boolean).join('');
 }
 
+const row = (t, s, right) => `<div class="cell"><div class="grow"><div class="t">${t}</div><div class="s">${s}</div></div>${right}</div>`;
+
 function rowHtml(m, sortable) {
   const open = T.open === m.key;
   const about = [m.variant || m.about, m.hero || m.kind, m.by, size(m.size)].filter(Boolean).map(esc).join(', ');
@@ -392,7 +395,9 @@ function mineHtml() {
   }
   ${
     others.length
-      ? `<section data-k="others"><h2>From another mod manager</h2><p class="s">${mode === 'vanilla' ? 'Paused while you play vanilla.' : 'They load too, below the ones above.'} They are only shown here, so change them where you installed them.</p>
+      ? `<section data-k="others"><h2>From another mod manager</h2>
+      ${state.withOthers === undefined ? '' : `<div class="cells">${row('Load them too', state.withOthers ? 'Together with your mods from here, which go over them' : 'Paused. Only your mods from here load', `<input type="checkbox" class="switch" id="others" aria-label="Load the mods of other managers too" ${state.withOthers ? 'checked' : ''}>`)}</div>`}
+      <p class="s">${mode === 'vanilla' && state.withOthers !== false ? 'Paused while you play vanilla. ' : ''}They are only shown here, so change single ones where you installed them.</p>
       <div class="cells">${others
         .map((o) => {
           const n = names[o.mod];
@@ -470,7 +475,6 @@ function loadsHtml() {
 
 function moreHtml() {
   if (!state) return mineHtml();
-  const row = (t, s, right) => `<div class="cell"><div class="grow"><div class="t">${t}</div><div class="s">${s}</div></div>${right}</div>`;
   const used = state.mods.reduce((n, m) => n + m.size, 0);
   return `<div class="cells">
       ${row('Switch on new mods right away', 'They go to the top of the load order', `<input type="checkbox" class="switch" id="auto" aria-label="Switch on new mods right away" ${state.auto ? 'checked' : ''}>`)}
@@ -479,7 +483,7 @@ function moreHtml() {
       ${row('Mod folder', `${size(used)} used${state.free ? `, ${size(state.free)} free on this drive` : ''}`, '<button class="chip" data-do="folder">Open folder</button>')}
       ${row('Remove all mods installed here', 'Also puts the game’s settings file back as it was. Mods of other managers stay', `<button class="chip ${T.sure === 'clear' ? 'danger' : ''}" data-do="clear" ${state.mods.length ? '' : 'disabled'}>${T.sure === 'clear' ? 'Really remove all?' : 'Remove all'}</button>`)}</div>
     <section><h2>Good to know</h2><div class="prose">
-      <p><b>Vanilla</b> starts Deadlock without any mods. Mods of other managers are paused too, and come back with “With mods”.</p>
+      <p><b>Vanilla</b> starts Deadlock without any mods. Mods of other managers are paused too. To pause only those, use the switch under Installed.</p>
       <p><b>Game updates</b> can switch mods off. Start Deadlock from this launcher and they are set up again.</p>
       <p><b>At your own risk.</b> Valve has no official rules for mods. Skins, sounds and HUD changes are only visible to you.</p>
       <p><b>Adult content</b> is left out of the lists.</p></div></section>`;
@@ -638,6 +642,7 @@ document.addEventListener('change', (e) => {
     T[id] = value;
     draw();
   } else if (id === 'auto') act('auto', checked);
+  else if (id === 'others') act('loadOthers', checked);
   else if (id === 'daily') {
     daily = checked;
     Slop.set('daily', daily).catch(() => {});

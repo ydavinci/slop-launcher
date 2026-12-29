@@ -77,9 +77,9 @@ A mod manager with a page of its own in the sidebar:
 - **Installed**: switch mods on and off, drag them into order, update them, and see which ones change the same files and which one shows
 - **Sets** of mods under a name, to switch between with a click
 - **Downloads** with progress, a history, and mods from your own PC
-- **With mods or vanilla**: also on Deadlock's page. Vanilla pauses the mods of other managers too
+- **With mods or vanilla**: also on Deadlock's page. Vanilla pauses the mods of other managers too, and a switch pauses only those
 
-Mods go into a folder of their own, `game\citadel\slop_addons`, and one line in `gameinfo.gi` makes the game look there. For vanilla the lines of other mod managers are commented out, and come back afterwards. Their files are never changed. Game updates reset `gameinfo.gi`, so start Deadlock from the launcher and it is set up again. Removing the extension removes its mods and undoes the changes.
+Mods go into a folder of their own, `game\citadel\slop_addons`, and one line in `gameinfo.gi` makes the game look there. To pause other mod managers, their lines are commented out, and come back afterwards. Their files are never changed. Game updates reset `gameinfo.gi`, so start Deadlock from the launcher and it is set up again. Removing the extension removes its mods and undoes the changes.
 
 Before installing, the launcher checks that GameBanana's virus scan cleared the file, that it arrived intact, and that it really is a mod. Only the mod files are unpacked, never programs. Mods marked as adult content are left out. Mods packed as rar or 7z need Windows 11.
 

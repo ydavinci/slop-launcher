@@ -899,6 +899,7 @@ const api = {
       useSet: (set) => mods.useSet(set),
       removeSet: (set) => mods.removeSet(set),
       mode: (mode) => mods.mode(mode),
+      loadOthers: (on) => mods.loadOthers(on),
       clear: () => mods.clear(),
       async play(mode) {
         await mods.mode(mode);
