@@ -1,0 +1,14 @@
+{
+  "name": "Deadlock",
+  "game": "Deadlock",
+  "description": "A mod manager with a page of its own: browse GameBanana, install with a click, keep sets of mods, and switch between modded and vanilla.",
+  "version": "1.1.0",
+  "api": 2,
+  "appids": [1422450],
+  "page": { "label": "Deadlock mods", "file": "mods.html" },
+  "mods": 1422450,
+  "connect": ["https://gamebanana.com/apiv11/"],
+  "images": ["https://images.gamebanana.com/"],
+  "links": ["https://gamebanana.com/mods/", "https://gamebanana.com/members/"],
+  "programs": ["Deadlock Mod Manager"]
+}

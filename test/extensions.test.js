@@ -81,7 +81,7 @@ test('extensions made for a newer launcher are shown but not installed', async (
 
 test('damaged entries are dropped', async () => {
   const good = publish({ 'index.html': 'x' });
-  const bad = [{ id: '../up' }, { id: 'kit' }, { connect: ['http://example.com/'] }, { connect: ["https://a.com/ 'unsafe-eval'"] }, { images: ['https://*/'] }, { programs: ['..\\cmd'] }, { files: { ...good.files, '../../x.js': good.files['index.html'] } }, { files: {} }];
+  const bad = [{ id: '../up' }, { id: 'kit' }, { connect: ['http://example.com/'] }, { connect: ["https://a.com/ 'unsafe-eval'"] }, { images: ['https://*/'] }, { programs: ['..\\cmd'] }, { mods: 730 }, { mods: 1422450 }, { page: { label: 'x', file: 'gone.html' } }, { page: { label: '<b>', file: 'index.html' } }, { files: { ...good.files, '../../x.js': good.files['index.html'] } }, { files: {} }];
   for (const b of bad) assert.throws(() => checkEntry({ ...good, ...b }), /damaged/, JSON.stringify(b));
   fs.writeFileSync(path.join(offer, 'index.json'), JSON.stringify({ extensions: [{ ...good, id: '../up' }, good, null] }));
   await ext.refresh();
@@ -119,6 +119,17 @@ test('an extension cannot leave its folder or start other programs', async () =>
   fs.mkdirSync(path.join(tmp, 'menu', 'Sub'), { recursive: true });
   fs.writeFileSync(path.join(tmp, 'menu', 'Sub', 'helper.lnk'), '');
   assert.equal(await ext.program('demo', 'Helper', [path.join(tmp, 'menu')]), path.join(tmp, 'menu', 'Sub', 'helper.lnk'));
+});
+
+test('only an extension with that right manages mods', async () => {
+  publish({ 'index.html': 'x' });
+  await ext.refresh();
+  await ext.install('demo');
+  assert.throws(() => ext.mods('demo'), /may not manage mods/);
+  publish({ 'index.html': 'x' }, { appids: [1422450], mods: 1422450, version: '1.0.1' });
+  await ext.refresh();
+  await ext.install('demo');
+  ext.mods('demo');
 });
 
 test('versions are compared as numbers', () => {

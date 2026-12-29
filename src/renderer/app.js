@@ -113,6 +113,7 @@ const I = {
   trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12.5a1.5 1.5 0 0 0 1.5 1.5h7a1.5 1.5 0 0 0 1.5-1.5L18 7M9 7V4.5h6V7"/></svg>',
   minus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></svg>',
   restore: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5M4 4v4.5h4.5"/></svg>',
+  box: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3.5 7.8 4.2v8.6L12 20.5l-7.8-4.2V7.7zM4.4 7.8 12 12l7.6-4.2M12 12v8.3"/></svg>',
   puzzle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 8.5h4.2a2.4 2.4 0 1 1 4.6 0H17v4.2a2.4 2.4 0 1 1 0 4.6v3.2H4z"/></svg>',
   ext: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></svg>',
 };
@@ -157,6 +158,8 @@ const PAGES = {
   storage: { label: 'Storage', icon: I.disk, html: () => storageHtml() },
   extensions: { label: 'Extensions', icon: I.puzzle, html: () => extensionsHtml(), count: () => S.extensions.filter((x) => x.update).length },
 };
+
+const pageOf = (k) => PAGES[k] || extPageOf(k);
 
 /** Any view by name, including collections ("c:<id>"). */
 function viewOf(k) {
@@ -239,7 +242,7 @@ function renderSidebar() {
     .join('');
   const item = (k, v, count = '') => `<button class="nav-item ${S.view === k ? 'active' : ''}" data-view="${k}" data-key="nav-${k}" ${S.view === k ? 'aria-current="page"' : ''}>
         ${v.icon}<span class="clip">${esc(v.label)}</span><span class="count">${count}</span></button>`;
-  const pages = Object.entries(PAGES).map(([k, v]) => item(k, v, v.count?.() || '')).join('');
+  const pages = Object.entries(PAGES).map(([k, v]) => item(k, v, v.count?.() || '')).join('') + extPages().map((x) => item(`x:${x.id}`, extPageOf(`x:${x.id}`))).join('');
   const cols = S.collections
     .map((c) => item(`c:${c.id}`, viewOf(`c:${c.id}`), S.games.filter(viewOf(`c:${c.id}`).filter).length || ''))
     .join('');
@@ -306,7 +309,7 @@ function renderToolbar() {
   const bar = $('#toolbar');
   if (S.selected) {
     morph(bar, `<button class="orb" data-key="back" data-act="back" data-glass="thin" data-lit title="Back to library" aria-label="Back to library">${I.back}</button>`);
-  } else if (PAGES[S.view] || (!S.settings.libraryFolders.length && !S.games.length)) {
+  } else if (pageOf(S.view) || (!S.settings.libraryFolders.length && !S.games.length)) {
     morph(bar, '');
   } else {
     const p = ((S.cardW - 130) / 130) * 100;
@@ -388,7 +391,7 @@ function renderGrid() {
     );
     return;
   }
-  if (PAGES[S.view]) return morph(lib, PAGES[S.view].html());
+  if (pageOf(S.view)) return morph(lib, pageOf(S.view).html());
   const view = viewOf(S.view);
   const list = visibleGames();
   const filtered = S.filter.status || S.filter.genre;
@@ -587,6 +590,7 @@ function renderDock() {
 }
 
 function render() {
+  if (S.view.startsWith('x:') && !extPageOf(S.view)) S.view = 'all'; // the extension was removed
   lib.hidden = !!S.selected;
   det.hidden = !S.selected;
   renderSidebar();
@@ -594,7 +598,7 @@ function render() {
   if (S.selected) renderDetail();
   else renderGrid();
   renderDock();
-  const g = byId(S.selected) || spotlightGame();
+  const g = byId(S.selected) || pageOf(S.view)?.game || spotlightGame();
   Ambient.set(g ? g.heroUrl || g.coverUrl : null);
   Glass.scan();
   Preview.sync();

@@ -58,7 +58,7 @@ The launcher never unlocks anything on Steam.
 
 ### Extensions for single games
 
-Optional additions to the page of one game. Nothing is downloaded until you install one under **Extensions**, and you see beforehand which addresses it uses.
+Optional additions for one game. Nothing is downloaded until you install one under **Extensions**, and you see beforehand which addresses it uses.
 
 **Warframe**
 
@@ -68,6 +68,22 @@ Optional additions to the page of one game. Nothing is downloaded until you inst
 - **Relics**: which of your relics are worth opening at current prices, through the same link
 
 It never reads the game's memory and never asks for your password.
+
+**Deadlock**
+
+A mod manager with a page of its own in the sidebar:
+
+- **Browse** mods on [GameBanana](https://gamebanana.com/games/20948) by hero, kind or name, see pictures and changes, save some for later, and install with a click
+- **Installed**: switch mods on and off, drag them into order, update them, and see which ones change the same files and which one shows
+- **Sets** of mods under a name, to switch between with a click
+- **Downloads** with progress, a history, and mods from your own PC
+- **With mods or vanilla**: also on Deadlock's page. Vanilla pauses the mods of other managers too
+
+Mods go into a folder of their own, `game\citadel\slop_addons`, and one line in `gameinfo.gi` makes the game look there. For vanilla the lines of other mod managers are commented out, and come back afterwards. Their files are never changed. Game updates reset `gameinfo.gi`, so start Deadlock from the launcher and it is set up again. Removing the extension removes its mods and undoes the changes.
+
+Before installing, the launcher checks that GameBanana's virus scan cleared the file, that it arrived intact, and that it really is a mod. Only the mod files are unpacked, never programs. Mods marked as adult content are left out. Mods packed as rar or 7z need Windows 11.
+
+Valve has no official rules for mods, so you use them at your own risk.
 
 ### See where your time went
 
@@ -123,7 +139,7 @@ What games take up on each drive, and which large ones nobody has played for six
 
 **Change cover** lets you search and pick another one at any time. **Change background** does the same for the wide image behind a game's page: it finds Steam's artwork and screenshots, and SteamGridDB's backgrounds if you added a key. A background you chose stays when you change the cover.
 
-**What goes online.** Looking up covers, backgrounds, details and achievements sends the game's name or Steam number to the Steam store, and to SteamGridDB if you added a key. Clips stream from Steam. Both can be turned off in Settings. The list of extensions comes from this repository, and an installed extension contacts only the addresses shown before you install it. Steam's own files are only read, never changed.
+**What goes online.** Looking up covers, backgrounds, details and achievements sends the game's name or Steam number to the Steam store, and to SteamGridDB if you added a key. Clips stream from Steam. Both can be turned off in Settings. The list of extensions comes from this repository, and an installed extension contacts only the addresses shown before you install it. Steam's own files are only read, never changed. Game files stay as they are too, except for `gameinfo.gi` when you use the Deadlock extension.
 
 **Where data lives.** `%APPDATA%\Slop Launcher` holds `library.json`, `achievements.json`, covers, icons, extensions and save backups. Your SteamGridDB key is in `library.json` too, so leave it out when you share that file. Accounts you connect to an extension are in `extensions\data`.
 
@@ -141,7 +157,7 @@ npm start
 | Command | What it does |
 |---|---|
 | `npm start` | Runs the app from source. It shares its library with the installed app |
-| `npm test` | Unit tests for scanning, Steam, achievements, extensions, sizes, saves and storage |
+| `npm test` | Unit tests for scanning, Steam, achievements, extensions, mods, sizes, saves and storage |
 | `npm run extensions` | Updates the catalogue after a change to an extension |
 | `npm run dist` | Builds the installer into `dist\` |
 | `npm run smoke` | Starts the built app once with test data and checks that it works |
@@ -156,6 +172,7 @@ flowchart LR
   Main --> Steam["steam.js<br>reads Steam"]
   Main --> Ach["achievements.js<br>lists and unlocks"]
   Main --> Ext["extensions.js<br>installs and limits extensions"]
+  Main --> Mods["mods.js<br>downloads, checks, installs and orders mods"]
   Main --> Tracker["tracker.js<br>play time"]
   Main --> Saves["saves.js<br>backups"]
   Main --> Online["covers.js, info.js<br>covers and details"]
@@ -182,7 +199,7 @@ flowchart LR
 
 ### Writing an extension
 
-An extension is a folder in [`extensions`](extensions) with an `index.html` and an `extension.json`. The page runs in a sandboxed frame: no access to files, the library or the network. It asks the launcher through `Slop` (see [`kit.js`](src/renderer/kit/kit.js)), which allows only what `extension.json` lists:
+An extension is a folder in [`extensions`](extensions) with an `index.html` and an `extension.json`. The page shows up on the page of its game and runs in a sandboxed frame: no access to files, the library or the network. It asks the launcher through `Slop` (see [`kit.js`](src/renderer/kit/kit.js)), which allows only what `extension.json` lists:
 
 | Field | Meaning |
 |---|---|
@@ -191,7 +208,9 @@ An extension is a folder in [`extensions`](extensions) with an `index.html` and 
 | `images` | Addresses it may show pictures from |
 | `links` | Addresses it may open in the browser, after a click |
 | `programs` | Start menu entries it may start, after a click |
-| `api` | Version of this interface, now `1` |
+| `page` | A second page with an entry in the sidebar: `{ "label": "…", "file": "….html" }`. With `<html class="full">` it fills the window and scrolls by itself |
+| `mods` | Steam number of the game whose mods it may manage, after a click. Only Deadlock, `1422450` |
+| `api` | Version of this interface it needs. The launcher offers `2`, which `mods` and `page` need |
 
 When run from source, the launcher takes extensions from this folder. Raise `version` and run `npm run extensions` after a change. Launchers in use offer the update once it is on `main`.
 
@@ -213,4 +232,4 @@ git push --follow-tags
 
 ## Credits
 
-The typeface is [Inter](https://rsms.me/inter/), bundled under the [SIL Open Font License](src/renderer/fonts/Inter-LICENSE.txt). Game artwork in the screenshots belongs to its publishers, and the play times shown are made up. This project is not affiliated with Valve, Steam or SteamGridDB, nor with Digital Extremes or AlecaFrame. World data comes from Warframe, item data from [WFCD](https://github.com/WFCD), prices from [warframe.market](https://warframe.market).
+The typeface is [Inter](https://rsms.me/inter/), bundled under the [SIL Open Font License](src/renderer/fonts/Inter-LICENSE.txt). Game artwork in the screenshots belongs to its publishers, and the play times shown are made up. This project is not affiliated with Valve, Steam or SteamGridDB, nor with Digital Extremes, AlecaFrame or GameBanana. World data comes from Warframe, item data from [WFCD](https://github.com/WFCD), prices from [warframe.market](https://warframe.market), Deadlock mods from [GameBanana](https://gamebanana.com).

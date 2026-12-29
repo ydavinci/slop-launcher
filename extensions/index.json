@@ -1,6 +1,61 @@
 {
   "extensions": [
     {
+      "id": "deadlock",
+      "name": "Deadlock",
+      "game": "Deadlock",
+      "description": "A mod manager with a page of its own: browse GameBanana, install with a click, keep sets of mods, and switch between modded and vanilla.",
+      "version": "1.1.0",
+      "api": 2,
+      "appids": [
+        1422450
+      ],
+      "page": {
+        "label": "Deadlock mods",
+        "file": "mods.html"
+      },
+      "mods": 1422450,
+      "connect": [
+        "https://gamebanana.com/apiv11/"
+      ],
+      "images": [
+        "https://images.gamebanana.com/"
+      ],
+      "links": [
+        "https://gamebanana.com/mods/",
+        "https://gamebanana.com/members/"
+      ],
+      "programs": [
+        "Deadlock Mod Manager"
+      ],
+      "files": {
+        "common.js": {
+          "sha256": "012385736dbb047f96e4d9dd3258fdcbbc0ffe92a0b885b73c90dc26f5d0eccc",
+          "size": 3383
+        },
+        "index.html": {
+          "sha256": "70aee652c59d79d28121ed77b1208283abbf304bf08401a202c673e19f91614d",
+          "size": 400
+        },
+        "mods.html": {
+          "sha256": "d790b90072754b18df04bdecdf85269be9dbf57ac7dcae07d37049fee56292b0",
+          "size": 576
+        },
+        "mods.js": {
+          "sha256": "1698961ac459e5d23c16144d4a05b5e5c93067b9410fd0f48020b9b2683fbff6",
+          "size": 40861
+        },
+        "overview.js": {
+          "sha256": "a677b2c26fcf730b876129095f4182c2b3534b6a0d4ca5fd7445156e5bbd5426",
+          "size": 2237
+        },
+        "style.css": {
+          "sha256": "afae16cdff86e4222191a6a958281f824c148b7b857b3e7fe4f9f32738545c19",
+          "size": 9789
+        }
+      }
+    },
+    {
       "id": "warframe",
       "name": "Warframe",
       "game": "Warframe",

@@ -15,6 +15,7 @@ const steam = require('./steam');
 const gameInfo = require('./info');
 const { Achievements, RateLimited, statsDir, STATS_FILE } = require('./achievements');
 const { Extensions, TYPES } = require('./extensions');
+const { Mods, APPID: MOD_GAME } = require('./mods');
 const Desktop = require('./desktop');
 const formerly = require('./formerly');
 const { folderSize, parseArgs, isInside, exists, cleanName } = require('./util');
@@ -70,6 +71,8 @@ let win;
 let store;
 let achievements;
 let extensions;
+const modGame = () => Object.values(store.data.games).find((g) => g.steam?.appid === MOD_GAME && !g.missing);
+const mods = new Mods({ folder: () => modGame()?.folder || null, say: (message, kind) => toast(message, kind) });
 let paths;
 const tracker = new Tracker();
 let scanning = false;
@@ -538,6 +541,8 @@ async function launch(id) {
   const g = game(id);
   // Still waiting for Steam? Then a second click simply tries again.
   if (tracker.isRunning(id) && !tracker.pending().includes(id)) throw new Error(`${g.name} is already running`);
+  // An update of the game may have switched the mods off.
+  if (g.steam?.appid === MOD_GAME && extensions.list().some((x) => x.installed && x.mods)) await mods.ensure().catch((e) => toast(`Mods could not be set up: ${e.message}`, 'error'));
   if (g.steam && g.via !== 'exe') {
     // Through Steam, so overlay, cloud saves and achievements work.
     const args = String(g.args || '').trim();
@@ -857,7 +862,10 @@ const api = {
   /* extensions */
   refreshExtensions: () => extensions.refresh(),
   installExtension: (id) => extensions.install(String(id)),
-  removeExtension: (id) => extensions.remove(String(id)),
+  async removeExtension(id) {
+    if (extensions.entry(String(id)).mods) await mods.clear();
+    await extensions.remove(String(id));
+  },
   /** A request from an extension's page. The window passes it on together with the id of the page it came from. */
   async askExtension(id, method, ...args) {
     const ways = {
@@ -874,6 +882,47 @@ const api = {
         return true;
       },
     };
+    const modWays = {
+      state: () => mods.state(),
+      files: (key) => mods.files(String(key)),
+      check: () => mods.check(),
+      install: (mod, file, replace, name) => mods.install(mod, file, replace ? String(replace) : null, name || ''),
+      choose: (id, picks) => mods.choose(id, picks),
+      cancel: (id) => mods.cancel(id),
+      forgetHistory: () => mods.forgetHistory(),
+      set: (keys, on) => mods.set(keys, !!on),
+      order: (keys) => mods.order(keys),
+      remove: (keys) => mods.remove(keys),
+      rename: (key, name) => mods.rename(String(key), name),
+      auto: (on) => mods.auto(on),
+      saveSet: (name, set) => mods.saveSet(name, set),
+      useSet: (set) => mods.useSet(set),
+      removeSet: (set) => mods.removeSet(set),
+      mode: (mode) => mods.mode(mode),
+      clear: () => mods.clear(),
+      async play(mode) {
+        await mods.mode(mode);
+        await launch(modGame().id);
+      },
+      async add() {
+        const r = await dialog.showOpenDialog(win, {
+          title: 'Choose mods to install',
+          properties: ['openFile', 'multiSelections'],
+          filters: [{ name: 'Mods', extensions: ['vpk', 'zip', 'rar', '7z'] }],
+        });
+        return r.canceled ? 0 : mods.add(r.filePaths).length;
+      },
+      async folder() {
+        const err = await shell.openPath((await exists(mods.dir())) ? mods.dir() : mods.root());
+        if (err) throw new Error(err);
+      },
+    };
+    if (method === 'mods') {
+      extensions.mods(id);
+      const [what, ...rest] = args;
+      if (!Object.hasOwn(modWays, what)) throw new Error(`Unknown call ${what}`);
+      return modWays[what](...rest);
+    }
     if (!Object.hasOwn(ways, method)) throw new Error(`Unknown call ${method}`);
     return ways[method](...args);
   },

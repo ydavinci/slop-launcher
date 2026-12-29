@@ -6,6 +6,16 @@
   background: transparent;
   color-scheme: dark; /* the same as the page inside, or the frame gets a solid background */
 }
+/* A page of its own scrolls by itself, next to the sidebar. */
+.ext-page {
+  position: absolute;
+  inset: 0 0 0 var(--side);
+  width: calc(100% - var(--side));
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color-scheme: dark;
+}
 .ext-mark {
   display: grid;
   flex: none;

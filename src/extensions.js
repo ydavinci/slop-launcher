@@ -2,7 +2,8 @@
  * Extensions: optional additions for single games, downloaded from this
  * project's own repository.
  *
- * An extension is a small web page shown on the page of its game. It runs in a
+ * An extension is a small web page shown on the page of its game, and if it wants
+ * a second one with an entry of its own in the sidebar. Both run in a
  * sandboxed frame without access to the launcher, the PC or the network. All it
  * can do is ask for the few things in this file, and each request is checked
  * against the list in its catalogue entry, which people see before installing.
@@ -12,8 +13,9 @@ const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
 const Store = require('./store');
+const { APPID: MOD_GAME } = require('./mods');
 
-const API = 1; // what this launcher offers; an extension names the version it needs
+const API = 2; // what this launcher offers; an extension names the version it needs. 2 added mods and pages
 const SOURCE = 'https://raw.githubusercontent.com/ydavinci/slop-launcher/main/extensions/';
 const DAY = 86400e3;
 const MAX_ANSWER = 16 * 1024 * 1024;
@@ -39,6 +41,8 @@ function checkEntry(e) {
     listOf(e.connect, isPrefix) &&
     listOf(e.images, isPrefix) &&
     listOf(e.links, isPrefix) &&
+    (e.mods === undefined || (e.mods === MOD_GAME && e.appids?.includes(MOD_GAME))) &&
+    (e.page === undefined || (/^[\w .-]{1,24}$/.test(e.page.label) && /\.html$/.test(e.page.file) && Object.hasOwn(e.files || {}, e.page.file))) &&
     listOf(e.programs, (p) => /^[\w .-]+$/.test(p)) &&
     e.files?.['index.html'] &&
     Object.entries(e.files).every(([name, f]) => FILE.test(name) && /^[0-9a-f]{64}$/.test(f?.sha256) && f.size <= MAX_FILE);
@@ -236,6 +240,11 @@ class Extensions {
   link(id, url) {
     if (!allowed(url, this.entry(id).links)) throw new Error('This extension may not open that address.');
     return new URL(url).href;
+  }
+
+  /** Throws unless the extension was installed with the right to manage mods. */
+  mods(id) {
+    if (!this.entry(id).mods) throw new Error('This extension may not manage mods.');
   }
 
   /** The shortcut of a program from its list, or null when it is not installed. */

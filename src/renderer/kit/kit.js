@@ -8,6 +8,8 @@
  *   await Slop.set(key, value)    save it; null deletes
  *   await Slop.open(url)          open an address from "links" in the browser
  *   await Slop.start(name)        start a program from "programs"; false when it is not installed
+ *   await Slop.mods(what, ...)    manage mods, see modWays in main.js
+ *   Slop.show('page' | 'game')    go to the extension's own page, or to that of its game
  */
 const Slop = (() => {
   let n = 0;
@@ -29,9 +31,10 @@ const Slop = (() => {
     if (error) w.reject(new Error(error));
     else w.resolve(result);
   });
-  // The page has no scroll bar of its own: the launcher makes the frame as tall as it is.
+  // On a game's page there is no scroll bar: the launcher makes the frame as tall as its content.
+  // A page of its own fills the window and scrolls by itself. It has <html class="full">.
   addEventListener('DOMContentLoaded', () => {
-    new ResizeObserver(() => post({ height: Math.ceil(document.body.getBoundingClientRect().height) })).observe(document.body);
+    if (!document.documentElement.classList.contains('full')) new ResizeObserver(() => post({ height: Math.ceil(document.body.getBoundingClientRect().height) })).observe(document.body);
     post({ ready: true });
   });
   addEventListener('keydown', (e) => e.key === 'Escape' && !e.defaultPrevented && post({ key: 'Escape' }));
@@ -53,5 +56,7 @@ const Slop = (() => {
     set: (key, value) => ask('set', key, value),
     open: (url) => ask('open', url),
     start: (name) => ask('start', name),
+    show: (where) => post({ show: where }),
+    mods: (what, ...args) => ask('mods', what, ...args),
   };
 })();
