@@ -736,7 +736,9 @@ document.addEventListener('pointerdown', (e) => {
   saved = keep || {};
   names = known || {};
   daily = day !== false;
-  heroes = icons?.list || [];
+  // Version 1.0.0 kept the heroes without their pictures.
+  const fresh = icons?.list?.length && icons.list.every((h) => h[2]);
+  heroes = fresh ? icons.list : [];
   T.tab = Object.hasOwn(TABS, tab || '') ? tab : 'find';
   refresh().then(() => {
     if (T.tab === 'mine') nameOthers();
@@ -750,7 +752,7 @@ document.addEventListener('pointerdown', (e) => {
       draw();
     })
     .catch(() => {});
-  if (icons && Date.now() - icons.at < 7 * 86400e3) return;
+  if (fresh && Date.now() - icons.at < 7 * 86400e3) return;
   const list = await Slop.json(`${API}/Mod/Categories?_idCategoryRow=${SKINS}&_sSort=a_to_z&_bShowEmpty=false`).catch(() => null);
   if (!list) return;
   heroes = list.map((c) => [String(c._idRow), c._sName, c._sIconUrl]);
