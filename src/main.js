@@ -330,24 +330,29 @@ function queueInfo(id) {
 }
 
 const achievementQueue = queue();
+const achievementsBusy = new Set();
 let achievementsPausedUntil = 0;
+const achievementsWanted = (g) => achievements.due(g) && Date.now() >= achievementsPausedUntil;
 
 /** Bring a game's achievements up to date: progress from this PC first, then the list from Steam's servers. */
-function queueAchievements(id) {
-  achievementQueue(async () => {
-    const g = store.data.games[id];
-    if (!g || g.missing) return;
+async function updateAchievements(id) {
+  const g = store.data.games[id];
+  if (!g || g.missing || achievementsBusy.has(id)) return;
+  achievementsBusy.add(id);
+  try {
     await achievements.sync(g, steamRoot);
-    if (!achievements.due(g) || Date.now() < achievementsPausedUntil) return;
-    try {
-      await achievements.load(g);
-      await new Promise((r) => setTimeout(r, 400)); // no hurry, be gentle with the server
-    } catch (e) {
-      // Offline or throttled: leave the rest for the next scan.
-      achievementsPausedUntil = Date.now() + (e instanceof RateLimited ? 5 * 60e3 : 30e3);
-    }
-  });
+    if (!achievementsWanted(g)) return;
+    await achievements.load(g);
+    await new Promise((r) => setTimeout(r, 400)); // no hurry, be gentle with the server
+  } catch (e) {
+    // Offline or throttled: leave the rest for the next scan.
+    achievementsPausedUntil = Date.now() + (e instanceof RateLimited ? 5 * 60e3 : 30e3);
+    notify();
+  } finally {
+    achievementsBusy.delete(id);
+  }
 }
+const queueAchievements = (id) => achievementQueue(() => updateAchievements(id));
 
 /* ---------------------------------------------------------------- steam */
 
@@ -425,7 +430,12 @@ async function syncSteam(data) {
     notify();
   }
   watchAchievements();
-  for (const g of Object.values(store.data.games)) if (g.steam) queueAchievements(g.id);
+  const onSteam = Object.values(store.data.games).filter((g) => g.steam && !g.missing);
+  // Reading this PC's files takes a moment, asking the server for every list takes a minute.
+  achievementQueue(async () => {
+    for (const g of onSteam) await achievements.sync(g, steamRoot).catch((e) => console.error('Achievements:', e));
+  });
+  for (const g of onSteam) queueAchievements(g.id);
   // Something was installed or removed in Steam since the last scan.
   if (!scanning && store.data.settings.steamGames && appList(data) !== steamInstalled) rescan();
 }
@@ -832,7 +842,9 @@ const api = {
   /* achievements */
   getAchievements(id) {
     const g = game(id);
-    return { ...achievements.summary(g), items: achievements.items(g), loading: achievements.due(g) && Date.now() >= achievementsPausedUntil };
+    const loading = achievementsWanted(g);
+    if (loading) updateAchievements(id); // someone is looking at it, so do not wait in line
+    return { ...achievements.summary(g), items: achievements.items(g), loading };
   },
   setAchievement: (id, achId, on) => achievements.set(game(id), String(achId), !!on),
   addAchievement: (id, name, desc) => achievements.add(game(id), name, desc),

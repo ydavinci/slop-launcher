@@ -91,8 +91,7 @@ const thumbHtml = (g) =>
     : `<span class="thumbnail blank" style="--h:${hue(g ? g.name : 'x')}">${g?.iconUrl ? `<img src="${esc(g.iconUrl)}" alt="">` : ''}</span>`;
 
 /** Ranked list with one bar per game. rows: { id, name, value, label, sub, action } */
-function rankHtml(rows, key) {
-  const max = Math.max(...rows.map((r) => r.value), 1);
+function rankHtml(rows, key, max = Math.max(...rows.map((r) => r.value), 1)) {
   return `<div class="cells rank" data-key="${key}">${rows
     .map((r) => {
       const g = byId(r.id);
@@ -165,6 +164,7 @@ function statsHtml() {
         ${rankHtml(allTime.slice(0, 10).map(({ g, sec }) => ({ id: g.id, name: g.name, value: sec, label: fmtHours(sec), sub: g.lastPlayed ? `Last played ${agoText(g.lastPlayed)}` : '' })), 'rank-all')}</section>`
         : ''
     }
+    ${achievementStatsHtml(active)}
     <p class="hint foot-note" data-key="note">Totals include the play time Steam has counted. Steam does not say on which days that was, so the chart only covers ${since ? `sessions since ${new Date(since).toLocaleDateString('en', { day: 'numeric', month: 'long', year: 'numeric' })}` : 'sessions from today on'}.</p>
   </div>`;
 }

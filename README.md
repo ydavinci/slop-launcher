@@ -35,6 +35,7 @@ To update, quit the launcher from its tray icon and run the newer installer. You
 - **Play**, with your own start arguments or a different program if the launcher picked the wrong one
 - **Play time**, sessions, last played and the real size on disk
 - **Description, genres and screenshots** from the Steam store, also for games you own elsewhere
+- **Achievements** with icons, dates and how rare each one is, also for games you own elsewhere
 - **Save backups**: found automatically, backed up with one click and after every session. Restoring first keeps a copy of your current saves, so it can be undone
 - **Delete** moves the game to the Recycle Bin. **Remove from library** only hides it and touches no files
 
@@ -44,6 +45,16 @@ To update, quit the launcher from its tray icon and run the newer installer. You
 - They start through Steam, so overlay, cloud saves and achievements work
 - Play time counted by Steam is taken over. With several accounts on the PC, choose whose time counts, or add them all up
 - Uninstalling is handed to Steam
+
+### Achievements for every game
+
+- **Steam games** show what you have unlocked, read from Steam's files on your PC. New unlocks are announced in the launcher
+- **Other games** get the same list from Steam if they are sold there. They cannot report what you earned, so you tick achievements off yourself
+- **Your own**: add achievements to any game, like finishing it without dying
+- Hidden achievements stay hidden until you reveal them
+- Stats shows your latest unlocks and the games closest to complete
+
+The launcher never unlocks anything on Steam.
 
 ### See where your time went
 
@@ -99,9 +110,9 @@ What games take up on each drive, and which large ones nobody has played for six
 
 **Change cover** lets you search and pick another one at any time. **Change background** does the same for the wide image behind a game's page: it finds Steam's artwork and screenshots, and SteamGridDB's backgrounds if you added a key. A background you chose stays when you change the cover.
 
-**What goes online.** Looking up covers, backgrounds and details sends the game's name or Steam number to the Steam store, and to SteamGridDB if you added a key. Clips stream from Steam. Both can be turned off in Settings. Steam's own files are only read, never changed.
+**What goes online.** Looking up covers, backgrounds, details and achievements sends the game's name or Steam number to the Steam store, and to SteamGridDB if you added a key. Clips stream from Steam. Both can be turned off in Settings. Steam's own files are only read, never changed.
 
-**Where data lives.** `%APPDATA%\Slop Launcher` holds `library.json`, covers, icons and save backups. Your SteamGridDB key is in `library.json` too, so leave it out when you share that file.
+**Where data lives.** `%APPDATA%\Slop Launcher` holds `library.json`, `achievements.json`, covers, icons and save backups. Your SteamGridDB key is in `library.json` too, so leave it out when you share that file.
 
 ## Development
 
@@ -117,7 +128,7 @@ npm start
 | Command | What it does |
 |---|---|
 | `npm start` | Runs the app from source. It shares its library with the installed app |
-| `npm test` | Unit tests for scanning, Steam, sizes, saves and storage |
+| `npm test` | Unit tests for scanning, Steam, achievements, sizes, saves and storage |
 | `npm run dist` | Builds the installer into `dist\` |
 | `npm run smoke` | Starts the built app once with test data and checks that it works |
 
@@ -129,6 +140,7 @@ flowchart LR
   Quick["Quick launch and tray<br>desktop.js"] <--> Main
   Main --> Scanner["scanner.js<br>finds games"]
   Main --> Steam["steam.js<br>reads Steam"]
+  Main --> Ach["achievements.js<br>lists and unlocks"]
   Main --> Tracker["tracker.js<br>play time"]
   Main --> Saves["saves.js<br>backups"]
   Main --> Online["covers.js, info.js<br>covers and details"]
@@ -142,6 +154,7 @@ flowchart LR
 |---|---|
 | `app.js` | Library, game page, settings and dialogs |
 | `insights.js` | Stats, year in review, storage, collections and screenshots |
+| `achievements.js` | Achievements on the game page and in Stats, and the unlock banner |
 | `quick.js` | The quick launch window |
 | `glass.js` | Liquid glass: a bend map per control, used in an SVG `backdrop-filter`, with the optics of the system material |
 | `ambient.js` | Background and accent colour, taken from the current game's artwork |

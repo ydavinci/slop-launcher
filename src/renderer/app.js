@@ -126,6 +126,7 @@ const S = {
   pending: [],
   collections: [],
   history: [],
+  recentUnlocks: [],
   steamAccounts: [],
   filter: { status: '', genre: '' },
   range: 'week',
@@ -500,6 +501,7 @@ function renderDetail() {
             <div><dt>Last played</dt><dd>${playing(g) ? 'Now' : fmtAgo(g.lastPlayed)}</dd></div>
             ${g.sessions ? `<div><dt>Sessions</dt><dd>${g.sessions}</dd></div>` : ''}
             <div><dt>Size</dt><dd>${fmtBytes(g.size)}</dd></div>
+            ${g.achievements.total ? `<div><dt>Achievements</dt><dd>${g.achievements.got} of ${g.achievements.total}</dd></div>` : ''}
           </dl>
         </div>
       </header>
@@ -507,6 +509,7 @@ function renderDetail() {
       <div class="groups">
         <div class="stack s-info">
           ${aboutHtml(g)}
+          ${achievementsHtml(g, d)}
           <section class="group" data-key="saves"><h2>Saves</h2>${savesHtml(g, d)}</section>
         </div>
         <div class="stack s-launch">
@@ -1119,7 +1122,7 @@ function settingsModal() {
            : ''
        }
        <div class="setting"><div class="grow"><div class="t">Look up games online</div>
-         <div class="s">Get missing covers, descriptions, genres and screenshots from the Steam store. No account needed. Only the game's name or Steam number is sent.</div></div>
+         <div class="s">Get missing covers, descriptions, screenshots and achievements from Steam. No account needed. Only the game's name or Steam number is sent.</div></div>
          <input type="checkbox" class="switch" id="st-fetch" ${s.autoFetchCovers ? 'checked' : ''}></div>
        <div class="setting"><div class="grow"><div class="t">SteamGridDB API key (optional)</div>
          <div class="s">Adds thousands of community covers and backgrounds, including games that aren't on Steam. Get a free key at <a class="link" id="st-sgdb">steamgriddb.com → Preferences → API</a>.</div>
