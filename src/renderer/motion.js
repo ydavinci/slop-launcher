@@ -176,3 +176,43 @@ function leave(node, frames, duration = 200) {
   document.documentElement.addEventListener('pointerleave', reset);
   window.addEventListener('blur', reset);
 })();
+
+/* ------------------------------------------------------------- pressed glass
+ * Glass is a gel: a control swells while it is held and stretches a little
+ * toward the pointer. Uses scale and translate, so transform stays free. */
+(() => {
+  let held = null;
+  const lean = (e) => {
+    const { node, x, y, w, h } = held;
+    const dx = Math.max(-1, Math.min(1, (e.clientX - x) / Math.max(w, 60)));
+    const dy = Math.max(-1, Math.min(1, (e.clientY - y) / Math.max(h, 60)));
+    const swell = 1 + Math.min(0.12, 6 / Math.min(w, h)); // about 3 px on every side
+    const sx = swell + (Math.abs(dx) - Math.abs(dy) / 2) * 0.06;
+    const sy = swell + (Math.abs(dy) - Math.abs(dx) / 2) * 0.06;
+    node.style.scale = `${sx.toFixed(3)} ${sy.toFixed(3)}`;
+    node.style.translate = `${(dx * 4).toFixed(1)}px ${(dy * 4).toFixed(1)}px`;
+  };
+  const drop = () => {
+    if (!held) return;
+    held.node.classList.remove('held');
+    held.node.style.removeProperty('scale');
+    held.node.style.removeProperty('translate');
+    held = null;
+  };
+  document.addEventListener('pointerdown', (e) => {
+    drop();
+    const node = e.button === 0 && e.target instanceof Element && e.target.closest('.orb[data-lit], .pill[data-lit], .dock[data-lit]');
+    if (!node || reducedMotion.matches) return;
+    const r = node.getBoundingClientRect();
+    held = { node, x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height };
+    node.classList.add('held');
+    lean(e);
+  });
+  document.addEventListener('pointermove', (e) => held && lean(e), { passive: true });
+  for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, drop);
+  window.addEventListener('blur', () => {
+    drop();
+    document.documentElement.classList.add('resting');
+  });
+  window.addEventListener('focus', () => document.documentElement.classList.remove('resting'));
+})();

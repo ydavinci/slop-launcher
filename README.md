@@ -72,7 +72,7 @@ What games take up on each drive, and which large ones nobody has played for six
 - **Collections** for your own groups, and progress: want to play, in progress, finished. Filter by progress and genre
 - **Your own look**: search for another cover or background under any name, or upload one
 - **Moving covers**: rest the pointer on a game to see a short silent clip, or use your own GIF, WebP, MP4 or WebM
-- **Liquid glass** that bends what is behind it, coloured by the game you are looking at. It follows Windows' animation setting and can be turned off
+- **Liquid glass** that bends what is behind it, coloured by the game you are looking at. A slider in Settings goes from matte to very liquid. It follows Windows' animation setting and can be turned off
 
 ## Shortcuts
 
@@ -143,7 +143,7 @@ flowchart LR
 | `app.js` | Library, game page, settings and dialogs |
 | `insights.js` | Stats, year in review, storage, collections and screenshots |
 | `quick.js` | The quick launch window |
-| `glass.js` | Liquid glass: a displacement map per control, used as an SVG `backdrop-filter` |
+| `glass.js` | Liquid glass: a bend map per control, used in an SVG `backdrop-filter`, with the optics of the system material |
 | `ambient.js` | Background and accent colour, taken from the current game's artwork |
 | `motion.js` | Updates the page in place, and holds springs and transitions |
 | `preview.js` | Moving covers |

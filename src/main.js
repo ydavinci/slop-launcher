@@ -13,6 +13,7 @@ const saves = require('./saves');
 const Tracker = require('./tracker');
 const steam = require('./steam');
 const gameInfo = require('./info');
+const { Achievements, RateLimited, statsDir, STATS_FILE } = require('./achievements');
 const Desktop = require('./desktop');
 const formerly = require('./formerly');
 const { folderSize, parseArgs, isInside, exists, cleanName } = require('./util');
@@ -65,6 +66,7 @@ const DEFAULTS = {
 
 let win;
 let store;
+let achievements;
 let paths;
 const tracker = new Tracker();
 let scanning = false;
@@ -99,6 +101,7 @@ function publicGame(g) {
     coverUrl: g.cover ? `slopimg://covers/${encodeURIComponent(g.cover)}` : null,
     heroUrl: g.hero ? `slopimg://heroes/${encodeURIComponent(g.hero)}` : null,
     iconUrl: g.icon ? `slopimg://icons/${encodeURIComponent(g.icon)}` : null,
+    achievements: achievements.summary(g),
   };
 }
 
@@ -110,6 +113,7 @@ function snapshot() {
     pending: tracker.pending(),
     collections: store.data.collections,
     history: store.data.history,
+    recentUnlocks: achievements.recent(Object.values(store.data.games).filter((g) => !g.missing)),
     steamAccounts,
     steamFound: !!steamRoot,
     packaged: app.isPackaged,
@@ -313,6 +317,7 @@ function queueInfo(id) {
       if (info) g.info = info;
       g.infoTried = true;
       store.save();
+      queueAchievements(id); // the lookup may just have found the game on Steam
       await new Promise((r) => setTimeout(r, 1300)); // Steam allows about 200 lookups per 5 minutes
     } catch (e) {
       // Throttled: leave the rest for later instead of hammering the store.
@@ -324,7 +329,54 @@ function queueInfo(id) {
   });
 }
 
+const achievementQueue = queue();
+let achievementsPausedUntil = 0;
+
+/** Bring a game's achievements up to date: progress from this PC first, then the list from Steam's servers. */
+function queueAchievements(id) {
+  achievementQueue(async () => {
+    const g = store.data.games[id];
+    if (!g || g.missing) return;
+    await achievements.sync(g, steamRoot);
+    if (!achievements.due(g) || Date.now() < achievementsPausedUntil) return;
+    try {
+      await achievements.load(g);
+      await new Promise((r) => setTimeout(r, 400)); // no hurry, be gentle with the server
+    } catch (e) {
+      // Offline or throttled: leave the rest for the next scan.
+      achievementsPausedUntil = Date.now() + (e instanceof RateLimited ? 5 * 60e3 : 30e3);
+    }
+  });
+}
+
 /* ---------------------------------------------------------------- steam */
+
+let statsWatch = null;
+/** Steam writes a small file when something is unlocked, often while the game still runs. */
+function watchAchievements() {
+  if (statsWatch || !steamRoot) return;
+  const waiting = new Map();
+  try {
+    statsWatch = fs.watch(statsDir(steamRoot), (_event, file) => {
+      const appid = Number(STATS_FILE.exec(file || '')?.[2]);
+      if (!appid) return;
+      clearTimeout(waiting.get(appid));
+      waiting.set(
+        appid,
+        setTimeout(() => {
+          waiting.delete(appid);
+          for (const g of Object.values(store.data.games)) if (g.steam?.appid === appid) queueAchievements(g.id);
+        }, 1200)
+      );
+    });
+    statsWatch.on('error', () => {
+      statsWatch.close();
+      statsWatch = null; // tried again with the next look at Steam
+    });
+  } catch {
+    statsWatch = null; // no such folder yet
+  }
+}
 
 function addHistory(g, start, end, est) {
   store.data.history.push({ g: g.id, n: g.name, s: Math.round(start), e: Math.round(end), ...(est ? { est: true } : {}) });
@@ -372,6 +424,8 @@ async function syncSteam(data) {
     store.save();
     notify();
   }
+  watchAchievements();
+  for (const g of Object.values(store.data.games)) if (g.steam) queueAchievements(g.id);
   // Something was installed or removed in Steam since the last scan.
   if (!scanning && store.data.settings.steamGames && appList(data) !== steamInstalled) rescan();
 }
@@ -439,6 +493,7 @@ async function rescan(force = false) {
       if (force || g.size == null || Date.now() - (g.sizeAt || 0) > 10 * 60e3) queueSize(g.id);
       queueArtwork(g.id);
       queueInfo(g.id);
+      if (!g.steam) queueAchievements(g.id); // Steam games were queued by syncSteam
     }
   } finally {
     scanning = false;
@@ -662,6 +717,8 @@ const api = {
     const g = game(id);
     g.infoTried = false;
     infoPausedUntil = 0;
+    achievementsPausedUntil = 0;
+    achievements.expire(id);
     queueInfo(id);
     notify();
   },
@@ -765,11 +822,21 @@ const api = {
     await removeImage(paths.icons, g.icon);
     await removeImage(paths.motion, g.motion);
     await removeImage(paths.motion, g.heroMotion);
+    achievements.forget(id);
     delete store.data.games[id];
     store.save();
     notify();
     return true;
   },
+
+  /* achievements */
+  getAchievements(id) {
+    const g = game(id);
+    return { ...achievements.summary(g), items: achievements.items(g), loading: achievements.due(g) && Date.now() >= achievementsPausedUntil };
+  },
+  setAchievement: (id, achId, on) => achievements.set(game(id), String(achId), !!on),
+  addAchievement: (id, name, desc) => achievements.add(game(id), name, desc),
+  removeAchievement: (id, achId) => achievements.remove(game(id), String(achId)),
 
   /* covers */
   searchCovers: (query) => covers.search(String(query || '').trim(), store.data.settings.steamGridDbKey),
@@ -1123,6 +1190,13 @@ app.whenReady().then(async () => {
   };
   for (const p of Object.values(paths)) fs.mkdirSync(p, { recursive: true });
   store = new Store(path.join(root, 'library.json'), DEFAULTS);
+  achievements = new Achievements(path.join(root, 'achievements.json'), {
+    online: () => store.data.settings.autoFetchCovers,
+    changed: notify,
+    unlocked: (g, items) => {
+      if (win && !win.isDestroyed()) win.webContents.send('unlocked', { id: g.id, items });
+    },
+  });
 
   protocol.handle('slopimg', async (req) => {
     const u = new URL(req.url);
@@ -1165,7 +1239,9 @@ app.on('before-quit', () => {
   app.isQuitting = true;
   desktop?.destroy();
   tracker.finalizeAll();
+  statsWatch?.close();
   store?.flush();
+  achievements?.flush();
 });
 
 app.on('window-all-closed', () => app.quit());

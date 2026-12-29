@@ -6,5 +6,6 @@ contextBridge.exposeInMainWorld('slop', {
   onOpen: (cb) => ipcRenderer.on('open', (_e, id) => cb(id)),
   onQuick: (cb) => ipcRenderer.on('quick', (_e, on) => cb(on)),
   onToast: (cb) => ipcRenderer.on('toast', (_e, t) => cb(t)),
+  onUnlocked: (cb) => ipcRenderer.on('unlocked', (_e, u) => cb(u)),
   pathForFile: (file) => webUtils.getPathForFile(file),
 });

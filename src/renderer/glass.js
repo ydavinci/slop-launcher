@@ -1,26 +1,68 @@
 'use strict';
 /**
- * Liquid glass: real edge refraction for any element with [data-glass].
+ * Liquid glass for any element with [data-glass].
  *
- * For each distinct size we ray-trace a convex glass bezel into a displacement
- * map (red = x offset, green = y offset) and feed it to an SVG filter that is
- * used as the element's backdrop-filter. The middle of the pane stays flat; only
- * the rim bends what is behind it, the way a thick piece of glass does.
+ * The optics follow measurements of the system material in iOS 27 and macOS 27:
  *
- * data-glass="thin"   small floating controls: clear, strong bend
- * data-glass="thick"  sidebars, menus: frosted so text stays readable
+ * - Only a rim bends light. It is a quarter of the short side wide and shows what
+ *   lies up to half the short side further in, at most 20 px and 60 px. That is
+ *   more than the rim is wide, so the picture turns back on itself at the outline.
+ * - The bend follows a quarter circle: next to nothing at the inner end of the
+ *   rim, very steep at the outline.
+ * - There is no colour fringe. The system can draw one but never does.
+ * - What shows through is the clear picture mixed with a frosted copy. The frosted
+ *   copy also caps bright detail, so text behind the glass does not compete with
+ *   ours.
+ *
+ * Each size gets one map of the bend (red = x, green = y) and an SVG filter that is
+ * used as the element's backdrop-filter. The light on the edge is CSS.
+ *
+ * Mind the cost: Chromium works a filter step out again for every step that uses it,
+ * and a second feDisplacementMap over the sidebar alone halves the frame rate while
+ * scrolling on a 144 Hz screen. So: one bend, and as few reused results as possible.
+ *
+ * data-glass="thin"   floating controls: mostly clear
+ * data-glass="thick"  sidebar, menus, dialogs: frosted so text stays readable
  */
 const Glass = (() => {
+  // Values for the three marks of the slider in Settings: matte, default, liquid.
+  // Positions in between are mixed. The bend is the same everywhere: the slider
+  // changes how much the glass scatters and how dark it is, not its shape.
   const RECIPES = {
-    thin: { bezel: 17, depth: 58, blur: 1.6, saturate: 1.6 },
-    thick: { bezel: 30, depth: 96, blur: 11, saturate: 1.7 },
+    thin: {
+      frost: [16, 8, 6], // blur of the frosted copy
+      mix: [1, 0.35, 0.05], // its share
+      calm: [1, 0.65, 0.2], // how strongly it caps bright detail
+      soft: [6, 0.7, 0.45], // blur over everything; at least 0.45 hides the steps a bend leaves
+      saturate: [1.2, 1.35, 1.4],
+      white: [0.42, 0.54, 0.45], // how bright pure white may shine through
+      smoke: [0.72, 0.4, 0.2], // the dark tint, used by the stylesheet
+    },
+    thick: {
+      frost: [30, 13, 10],
+      mix: [1, 0.6, 0.42],
+      calm: [1, 0.85, 0.75],
+      soft: [10, 1.2, 0.7],
+      saturate: [1.2, 1.4, 1.5],
+      white: [0.4, 0.5, 0.42],
+      smoke: [0.82, 0.56, 0.32],
+    },
+    // The thumb of a slider or switch while it is held: a bare lens.
+    knob: { frost: [0, 0, 0], mix: [0, 0, 0], calm: [0, 0, 0], soft: [0.45, 0.45, 0.45], saturate: [1, 1, 1], white: null },
   };
+  /** Bright colours are held back more than dark ones. */
+  const TONE = [0, 0.463, 0.76, 0.926, 1];
   const NS = 'http://www.w3.org/2000/svg';
-  const cache = new Map(); // key -> { node, users }
+  const cache = new Map(); // key -> filter
   const bound = new Map(); // element -> key
+  const clamp01 = (v) => Math.min(1, Math.max(0, v));
   let enabled = localStorage.getItem('glass') !== 'off';
+  let level = clamp01(parseFloat(localStorage.getItem('glass-level') ?? '0.5') || 0);
   let defs;
   let seq = 0;
+
+  /** The value for the current slider position. */
+  const at = ([matte, mid, liquid]) => (level < 0.5 ? matte + (mid - matte) * level * 2 : mid + (liquid - mid) * (level * 2 - 1));
 
   function host() {
     if (defs) return defs;
@@ -33,78 +75,69 @@ const Glass = (() => {
     return defs;
   }
 
-  /** How far a ray is bent at each point across the bezel, 0..1, edge to flat. */
-  const PROFILE = (() => {
-    const N = 128;
-    const ior = 1.5;
-    const h = (t) => Math.pow(1 - Math.pow(1 - t, 4), 0.25);
-    const raw = [];
-    for (let i = 0; i < N; i++) {
-      const t = (i + 0.5) / N;
-      const e = 0.002;
-      const slope = (h(Math.min(1, t + e)) - h(Math.max(0, t - e))) / (2 * e);
-      const a = Math.atan(slope);
-      raw.push(Math.tan(a - Math.asin(Math.sin(a) / ior)) * (0.35 + h(t)));
-    }
-    const max = Math.max(...raw);
-    return raw.map((v) => v / max);
-  })();
-
-  function displacementMap(w, h, r, bezel) {
-    const k = w * h > 60000 ? 0.5 : 1; // big panes do not need full resolution
-    const W = Math.max(1, Math.round(w * k));
-    const H = Math.max(1, Math.round(h * k));
-    const c = document.createElement('canvas');
-    c.width = W;
-    c.height = H;
-    const ctx = c.getContext('2d');
-    const img = ctx.createImageData(W, H);
-    const px = img.data;
-    const hx = w / 2;
-    const hy = h / 2;
-    for (let y = 0; y < H; y++) {
-      for (let x = 0; x < W; x++) {
-        const dx = (x + 0.5) / k - hx;
-        const dy = (y + 0.5) / k - hy;
-        const qx = Math.abs(dx) - (hx - r);
-        const qy = Math.abs(dy) - (hy - r);
-        let nx = 0;
-        let ny = 0;
-        let d;
-        if (qx > 0 && qy > 0) {
-          const l = Math.hypot(qx, qy) || 1;
-          d = r - l;
-          nx = qx / l;
-          ny = qy / l;
-        } else if (qx > qy) {
-          d = r - qx;
-          nx = 1;
-        } else {
-          d = r - qy;
-          ny = 1;
-        }
-        let f = 0;
-        if (d < bezel) f = PROFILE[Math.max(0, Math.min(127, Math.floor((d / bezel) * 128)))];
-        const i = (y * W + x) * 4;
-        // Sample from further inside the pane: offsets point at the centre.
-        px[i] = 128 - Math.sign(dx) * nx * f * 127;
-        px[i + 1] = 128 - Math.sign(dy) * ny * f * 127;
-        px[i + 2] = 128;
-        px[i + 3] = 255;
-      }
-    }
-    ctx.putImageData(img, 0, 0);
-    return c.toDataURL();
-  }
-
   function el(name, attrs) {
     const n = document.createElementNS(NS, name);
     for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
     return n;
   }
 
-  function build(id, w, h, r, recipe) {
-    const bezel = Math.min(recipe.bezel, w / 2, h / 2);
+  /** The bend of a rounded rectangle, at every point. @param rim width of the bending zone */
+  function rimMap(w, h, r, rim) {
+    // Small controls get a map as fine as the screen, or curved edges look stepped.
+    const k = w * h < 40000 ? Math.min(2, Math.ceil(devicePixelRatio)) : 1;
+    [w, h, r, rim] = [w * k, h * k, r * k, rim * k];
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = 'rgb(128 128 128)'; // flat glass
+    ctx.fillRect(0, 0, w, h);
+    const img = ctx.getImageData(0, 0, w, h);
+    const px = img.data;
+    const hx = w / 2;
+    const hy = h / 2;
+    const band = Math.ceil(Math.max(r, rim));
+    for (let y = 0; y < h; y++) {
+      const wholeRow = y < band || y >= h - band;
+      for (let x = 0; x < w; x++) {
+        if (!wholeRow && x === band && w - band > x) x = w - band; // nothing happens in the middle
+        const dx = x + 0.5 - hx;
+        const dy = y + 0.5 - hy;
+        const qx = Math.abs(dx) - (hx - r);
+        const qy = Math.abs(dy) - (hy - r);
+        let nx = 0;
+        let ny = 0;
+        let depth; // distance from the outline
+        if (qx > 0 && qy > 0) {
+          const l = Math.hypot(qx, qy) || 1;
+          depth = r - l;
+          nx = qx / l;
+          ny = qy / l;
+        } else if (qx > qy) {
+          depth = r - qx;
+          nx = 1;
+        } else {
+          depth = r - qy;
+          ny = 1;
+        }
+        if (depth >= rim) continue;
+        const t = Math.min(1, 1 - depth / rim);
+        const bend = 1 - Math.sqrt(1 - t * t);
+        const i = (y * w + x) * 4;
+        // Offsets point inward: the rim shows what lies further inside.
+        px[i] = Math.round(128 - Math.sign(dx) * nx * bend * 127);
+        px[i + 1] = Math.round(128 - Math.sign(dy) * ny * bend * 127);
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    return c.toDataURL();
+  }
+
+  /** The filter for one size. Its look is set by tune(), so the slider need not redraw maps. */
+  function build(id, w, h, r, kind) {
+    const side = Math.min(w, h);
+    // Corners tighter than the rim would crease along their diagonals.
+    const rim = Math.min(side / 4, 20, r || 20);
     const f = el('filter', {
       id,
       x: 0,
@@ -115,13 +148,58 @@ const Glass = (() => {
       primitiveUnits: 'userSpaceOnUse',
       'color-interpolation-filters': 'sRGB',
     });
-    f.append(
-      el('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: recipe.blur, edgeMode: 'duplicate', result: 'soft' }),
-      el('feImage', { href: displacementMap(w, h, r, bezel), x: 0, y: 0, width: w, height: h, preserveAspectRatio: 'none', result: 'map' }),
-      el('feDisplacementMap', { in: 'soft', in2: 'map', scale: recipe.depth, xChannelSelector: 'R', yChannelSelector: 'G', result: 'bent' }),
-      el('feColorMatrix', { in: 'bent', type: 'saturate', values: recipe.saturate })
-    );
-    return f;
+    const add = (name, attrs) => f.appendChild(el(name, attrs));
+    const blur = (from, result) => add('feGaussianBlur', { in: from, edgeMode: 'duplicate', result });
+
+    const frost = blur('SourceGraphic', 'frost');
+    const milk = add('feComposite', { in: 'SourceGraphic', in2: 'frost', operator: 'arithmetic', k1: 0, k4: 0, result: 'milk' });
+    const veil = add('feComponentTransfer', { in: 'frost', result: 'veil' });
+    const calm = veil.appendChild(el('feFuncA', { type: 'linear' })); // a see-through layer darkens by that much
+    add('feBlend', { in: 'veil', in2: 'milk', mode: 'darken', result: 'body' });
+
+    add('feImage', { href: rimMap(w, h, r, rim), x: 0, y: 0, width: w, height: h, preserveAspectRatio: 'none', result: 'map' });
+    const lens = add('feDisplacementMap', { in: 'body', in2: 'map', xChannelSelector: 'R', yChannelSelector: 'G', result: 'bent' });
+    const soft = blur('bent', 'glass');
+
+    const rich = add('feColorMatrix', { in: 'glass', type: 'saturate', result: 'rich' });
+    const tone = add('feComponentTransfer', { in: 'rich' });
+    const curves = ['R', 'G', 'B'].map((c) => tone.appendChild(el(`feFunc${c}`, { type: 'table' })));
+
+    const c = { id, node: f, users: 0, kind, shift: Math.min(side / 2, 60), frost, milk, calm, lens, soft, rich, curves };
+    tune(c);
+    bendTo(c, 1);
+    return c;
+  }
+
+  /** Sets one filter to the current slider position. */
+  function tune(c) {
+    const k = RECIPES[c.kind];
+    const mix = at(k.mix);
+    c.frost.setAttribute('stdDeviation', at(k.frost));
+    c.milk.setAttribute('k2', 1 - mix);
+    c.milk.setAttribute('k3', mix);
+    c.calm.setAttribute('slope', at(k.calm));
+    c.soft.setAttribute('stdDeviation', at(k.soft));
+    c.rich.setAttribute('values', at(k.saturate));
+    const curve = k.white ? TONE.map((v) => v * at(k.white)).join(' ') : '0 1';
+    c.curves.forEach((n) => n.setAttribute('tableValues', curve));
+  }
+
+  /** @param amount 0 flat to 1 fully bent */
+  function bendTo(c, amount) {
+    c.lens.setAttribute('scale', 2 * c.shift * amount);
+  }
+
+  function smoke() {
+    for (const kind of ['thin', 'thick']) document.documentElement.style.setProperty(`--smoke-${kind}`, at(RECIPES[kind].smoke).toFixed(3));
+  }
+
+  /** @param v 0 matte to 1 liquid */
+  function setLevel(v) {
+    level = clamp01(v);
+    localStorage.setItem('glass-level', level);
+    smoke();
+    for (const c of cache.values()) tune(c);
   }
 
   function release(node) {
@@ -147,19 +225,19 @@ const Glass = (() => {
     const w = Math.round(node.offsetWidth);
     const h = Math.round(node.offsetHeight);
     if (!w || !h) return;
-    const kind = node.dataset.glass in RECIPES ? node.dataset.glass : 'thin';
+    const kind = node.dataset.glass === 'thick' ? 'thick' : 'thin';
+    const r = Math.min(parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0, w / 2, h / 2);
+    node.style.setProperty('--glass-r', `${r}px`); // the light on the edge follows the corners
     if (!enabled) {
       release(node);
       node.style.backdropFilter = 'none';
       return;
     }
-    const r = Math.min(parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0, w / 2, h / 2);
     const key = `${kind}:${w}x${h}:${r}`;
     if (bound.get(node) === key) return;
     let c = cache.get(key);
     if (!c) {
-      const id = `glass-${++seq}`;
-      c = { id, node: build(id, w, h, r, RECIPES[kind]), users: 0 };
+      c = build(`glass-${++seq}`, w, h, r, kind);
       host().appendChild(c.node);
       cache.set(key, c);
       trim();
@@ -197,6 +275,20 @@ const Glass = (() => {
     }
   }
 
+  /** Glass arrives by starting to bend light rather than by fading in. For menus and dialogs as they open. */
+  function materialize(node, duration = 420) {
+    if (!enabled || reducedMotion.matches) return;
+    const start = performance.now();
+    const step = (now) => {
+      const c = cache.get(bound.get(node)); // looked up each time: a resize swaps the filter
+      const t = clamp01((now - start) / duration);
+      const go = t < 1 && node.isConnected;
+      if (c) bendTo(c, go ? 1 - (1 - t) ** 3 : 1);
+      if (go) requestAnimationFrame(step);
+    };
+    step(start);
+  }
+
   /** Glass is the app's own setting: Windows' transparency switch is often off for unrelated reasons. */
   function setEnabled(on) {
     enabled = on;
@@ -205,6 +297,9 @@ const Glass = (() => {
     document.querySelectorAll('[data-glass]').forEach(apply);
   }
   document.documentElement.classList.toggle('solid', !enabled);
+  smoke();
+  // Fixed ids, used by the stylesheet.
+  host().append(build('glass-slider-knob', 24, 16, 8, 'knob').node, build('glass-switch-knob', 30, 22, 11, 'knob').node);
 
-  return { scan, setEnabled, isEnabled: () => enabled };
+  return { scan, materialize, setEnabled, isEnabled: () => enabled, setLevel, getLevel: () => level };
 })();

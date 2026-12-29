@@ -74,6 +74,7 @@ function toast(message, kind = 'info') {
   el.textContent = message;
   $('#toasts').appendChild(el);
   Glass.scan();
+  Glass.materialize(el);
   setTimeout(
     () => leave(el, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(10px) scale(0.94)' }]),
     kind === 'error' ? 6000 : 3000
@@ -752,6 +753,7 @@ function openMenu(x, y, items) {
   m.style.top = `${top}px`;
   m.style.transformOrigin = `${x - left}px ${y - top}px`;
   Glass.scan();
+  Glass.materialize(m);
   const buttons = [...m.querySelectorAll('button')];
   const onDown = (e) => {
     if (m.contains(e.target)) return;
@@ -871,6 +873,7 @@ function modal(html, { wide = false, onClose } = {}) {
   ov.addEventListener('click', (e) => e.target.closest('[data-close]') && close());
   root.appendChild(ov);
   Glass.scan();
+  Glass.materialize(box);
   box.focus({ preventScroll: true });
   return { el: ov, close };
 }
@@ -1067,12 +1070,22 @@ function artPicker(id, kind) {
 
 function settingsModal() {
   const s = S.settings;
+  const shown = byId(S.selected) || spotlightGame();
+  const art = shown && (shown.heroUrl || shown.coverUrl);
+  const glassLevel = Math.round(Glass.getLevel() * 100);
   const m = modal(
     `<div class="modal-head"><h3>Settings</h3><button class="mini show" data-close aria-label="Close">${I.x}</button></div>
      <div class="modal-body">
        <div class="setting"><div class="grow"><div class="t">Liquid glass</div>
          <div class="s">Clear, light-bending panels and buttons. Turn off for solid surfaces.</div></div>
          <input type="checkbox" class="switch" id="st-glass" aria-label="Liquid glass" ${Glass.isEnabled() ? 'checked' : ''}></div>
+       <div class="glass-tune" id="st-glass-tune" ${Glass.isEnabled() ? '' : 'inert'}>
+         <div class="glass-scene" aria-hidden="true" ${art ? `style="background-image:${cssUrl(art)}"` : ''}>
+           <div class="panel-demo" data-glass="thick">Panel<span>Menus and sidebar</span></div>
+           <div class="pill" data-glass="thin">Button</div><div class="orb" data-glass="thin">${I.star}</div></div>
+         <label class="glass-range"><span>Matte</span>
+           <input type="range" class="slider notched" id="st-glass-level" min="0" max="100" step="1" value="${glassLevel}" style="--p:${glassLevel}%" aria-label="Glass strength, from matte to liquid">
+           <span>Liquid</span></label></div>
        <div class="setting"><div class="grow"><div class="t">Moving covers</div>
          <div class="s">Rest the pointer on a game to see a short silent clip, streamed from its Steam store page. Animations you upload yourself always play.</div></div>
          <input type="checkbox" class="switch" id="st-previews" aria-label="Moving covers" ${s.previews ? 'checked' : ''}></div>
@@ -1165,7 +1178,16 @@ function settingsModal() {
     document.addEventListener('keydown', onKey, true);
   };
   $('#st-sgdb', m.el).onclick = () => call('openExternal', 'https://www.steamgriddb.com/profile/preferences/api');
-  $('#st-glass', m.el).onchange = (e) => Glass.setEnabled(e.target.checked);
+  $('#st-glass', m.el).onchange = (e) => {
+    Glass.setEnabled(e.target.checked);
+    $('#st-glass-tune', m.el).inert = !e.target.checked;
+  };
+  $('#st-glass-level', m.el).oninput = (e) => {
+    // Catches at the default while dragging. Arrow keys must be able to leave it.
+    if (e.target.matches(':active') && Math.abs(e.target.value - 50) < 4) e.target.value = 50;
+    e.target.style.setProperty('--p', `${e.target.value}%`);
+    Glass.setLevel(e.target.value / 100);
+  };
   $('#st-data', m.el).onclick = () => call('openDataFolder');
   $('#st-refetch', m.el).onclick = () => {
     call('refetchMissingCovers');
