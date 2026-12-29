@@ -5,7 +5,7 @@
       "name": "Deadlock",
       "game": "Deadlock",
       "description": "A mod manager with a page of its own: browse GameBanana, install with a click, keep sets of mods, and switch between modded and vanilla.",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "api": 2,
       "appids": [
         1422450
@@ -42,16 +42,16 @@
           "size": 576
         },
         "mods.js": {
-          "sha256": "cace69cfd2894a6dcfabdb1a9b0a09dd4f24d3be2da759d7991368ec7d5c8ea3",
-          "size": 41449
+          "sha256": "732f49bb5e367da9b4573fdabb8a357bc6d3817a88c9503b8850f9e94c323876",
+          "size": 42311
         },
         "overview.js": {
           "sha256": "0499630f61ead8df45729c02a9a24ae906311bff9abb2fd0ad8517ab1b29de5b",
           "size": 2309
         },
         "style.css": {
-          "sha256": "afae16cdff86e4222191a6a958281f824c148b7b857b3e7fe4f9f32738545c19",
-          "size": 9789
+          "sha256": "afe84c3965367aebecb2dad009af5e991887eaaffd6842e02870c1eda5f23be8",
+          "size": 9989
         }
       }
     },

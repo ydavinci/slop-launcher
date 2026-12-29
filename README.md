@@ -81,7 +81,7 @@ A mod manager with a page of its own in the sidebar:
 
 Mods go into a folder of their own, `game\citadel\slop_addons`, and one line in `gameinfo.gi` makes the game look there. To pause other mod managers, their lines are commented out, and come back afterwards. Their files are never changed. Game updates reset `gameinfo.gi`, so start Deadlock from the launcher and it is set up again. Removing the extension removes its mods and undoes the changes.
 
-Before installing, the launcher checks that GameBanana's virus scan cleared the file, that it arrived intact, and that it really is a mod. Only the mod files are unpacked, never programs. Mods marked as adult content are left out. Mods packed as rar or 7z need Windows 11.
+Before installing, the launcher checks that GameBanana's virus scan cleared the file, that it arrived intact, and that it really is a mod. Only the mod files are unpacked, never programs. Mods marked as adult content are left out unless you turn them on in the settings. Mods packed as rar or 7z need Windows 11.
 
 Valve has no official rules for mods, so you use them at your own risk.
 

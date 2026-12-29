@@ -60,6 +60,7 @@ let heroes = []; // [id, name, picture]
 let saved = {}; // mods to look at later: id -> card
 let names = {}; // mods of other managers: id -> { name, img }
 let daily = true;
+let adult = false; // show what GameBanana marks as adult content
 
 /* --------------------------------------------------------------- GameBanana */
 
@@ -67,8 +68,9 @@ const picture = (m, wide) => {
   const i = m._aPreviewMedia?._aImages?.[0];
   return i ? `${i._sBaseUrl}/${(wide && i._sFile800) || i._sFile530 || i._sFile220 || i._sFile}` : '';
 };
-const fine = (m) => m._sInitialVisibility === 'show' && m._bHasFiles !== false && !m._bIsObsolete; // the rest is marked as adult or outdated
-const card = (m) => ({ id: m._idRow, name: m._sName, by: m._aSubmitter?._sName, kind: m._aSubCategory?._sName || m._aRootCategory?._sName || '', img: picture(m), likes: m._nLikeCount || 0 });
+const isAdult = (m) => m._sInitialVisibility !== 'show';
+const fine = (m) => (adult || !isAdult(m)) && m._bHasFiles !== false && !m._bIsObsolete;
+const card = (m) => ({ id: m._idRow, name: m._sName, by: m._aSubmitter?._sName, kind: m._aSubCategory?._sName || m._aRootCategory?._sName || '', img: picture(m), likes: m._nLikeCount || 0, adult: isAdult(m) });
 /** The words of a web page. Nothing else of it is used. */
 const words = (html) =>
   new DOMParser()
@@ -116,6 +118,14 @@ function watchEnd() {
   if ($('#end')) end.observe($('#end'));
 }
 
+/** The most liked mods of this week. */
+async function findTop() {
+  const list = await Slop.json(`${API}/Game/20948/TopSubs`).catch(() => null);
+  if (!list) return;
+  T.top = list.filter((m) => m._sPeriod === 'week' && m._sModelName === 'Mod' && fine(m)).map((m) => ({ ...card(m), img: m._sImageUrl }));
+  draw();
+}
+
 async function openMod(id, replace = null) {
   T.mod = { id, loading: true };
   T.shot = 0;
@@ -134,6 +144,7 @@ async function openMod(id, replace = null) {
       shots: (m._aPreviewMedia?._aImages || []).slice(0, 12).map((i) => ({ big: base(i) + (i._sFile800 || i._sFile), small: base(i) + (i._sFile100 || i._sFile) })),
       downloads: m._nDownloadCount || 0,
       views: m._nViewCount || 0,
+      ratings: Object.values(m._aContentRatings || {}).join(', '),
       added: m._tsDateAdded * 1000,
       changed: (m._tsDateModified || m._tsDateAdded) * 1000,
       text: words(m._sText),
@@ -260,19 +271,20 @@ function cardHtml(m, big) {
   return `<article class="card ${big ? 'big' : ''}" data-k="${big ? 't' : 'c'}${m.id}">
     <button class="face" data-mod="${m.id}">${thumb(m.img)}<span class="t clip">${esc(m.name)}</span>
       <span class="s clip">${esc([m.kind, m.by].filter(Boolean).join(', '))}</span></button>
-    <button class="keep ${saved[m.id] ? 'on' : ''}" data-keep="${m.id}" aria-pressed="${!!saved[m.id]}" title="${saved[m.id] ? 'Remove from saved' : 'Save for later'}" aria-label="Save ${esc(m.name)} for later">${saved[m.id] ? I.kept : I.keep}</button>
+    ${m.adult ? '<span class="adult" title="Marked as adult content">18+</span>' : ''}<button class="keep ${saved[m.id] ? 'on' : ''}" data-keep="${m.id}" aria-pressed="${!!saved[m.id]}" title="${saved[m.id] ? 'Remove from saved' : 'Save for later'}" aria-label="Save ${esc(m.name)} for later">${saved[m.id] ? I.kept : I.keep}</button>
     <div class="under"><span class="likes">${I.like}${num(m.likes)}</span>
       ${job?.step === 'choose' ? '<button class="chip small solid" data-tab="loads">Choose</button>' : job ? `<span class="s">${job.step === 'download' ? `${percent(job)}%` : 'Waiting'}</span>` : mine ? '<span class="mine">Installed</span>' : `<button class="chip small" data-quick="${m.id}">Install</button>`}</div></article>`;
 }
 
 function findHtml() {
   const plain = !T.q.trim() && !T.kind && !T.hero && !T.kept;
-  const list = T.kept ? Object.values(saved) : T.list;
+  const kept = Object.values(saved).filter((m) => adult || !m.adult);
+  const list = T.kept ? kept : T.list;
   const hero = heroes.find((h) => h[0] === T.hero);
   return `<div class="tools" data-k="tools">
       <input class="field" id="q" placeholder="Search mods, or paste a GameBanana link" aria-label="Search mods" spellcheck="false" autocomplete="off" value="${esc(T.q)}">
       ${select('kind', 'Kind of mod', T.kind, options(KINDS))}${select('sort', 'Order', T.sort, options(SORTS))}
-      <button class="chip ${T.kept ? 'solid' : ''}" data-do="kept" aria-pressed="${T.kept}">${I.kept}Saved${Object.keys(saved).length ? ` ${Object.keys(saved).length}` : ''}</button></div>
+      <button class="chip ${T.kept ? 'solid' : ''}" data-do="kept" aria-pressed="${T.kept}">${I.kept}Saved${kept.length ? ` ${kept.length}` : ''}</button></div>
     ${
       heroes.length && !T.kept && (!T.kind || T.kind === SKINS)
         ? `<div class="heroes" data-k="heroes" role="group" aria-label="Skins for a hero">${heroes
@@ -283,7 +295,7 @@ function findHtml() {
     ${plain && T.top.length ? `<section data-k="top"><h2>Popular this week</h2><div class="mods top">${T.top.map((m) => cardHtml(m, true)).join('')}</div></section>` : ''}
     <section data-k="list"><h2>${T.kept ? 'Saved for later' : hero ? `Skins for ${esc(hero[1])}` : T.q.trim() ? 'Results' : esc((KINDS.find((k) => k[0] === T.kind) || KINDS[0])[1])}</h2>
       ${T.problem ? `<div class="empty"><p class="problem" role="alert">${esc(T.problem)}</p><button class="chip" data-do="again">Try again</button></div>` : ''}
-      ${list?.length ? `<div class="mods">${list.map((m) => cardHtml(m)).join('')}</div>` : T.kept ? quiet('Nothing saved yet. Use the bookmark on a mod to keep it here.') : list && !T.loading && !T.problem ? quiet('No mod fits. Mods marked as adult content are left out.') : ''}
+      ${list?.length ? `<div class="mods">${list.map((m) => cardHtml(m)).join('')}</div>` : T.kept ? quiet('Nothing saved yet. Use the bookmark on a mod to keep it here.') : list && !T.loading && !T.problem ? quiet(adult ? 'No mod fits.' : 'No mod fits. Mods marked as adult content are left out.') : ''}
       ${T.loading && !T.kept ? loading('Asking GameBanana') : ''}<div id="end"></div></section>`;
 }
 
@@ -304,6 +316,7 @@ function modHtml() {
       ${m.log.length ? `<section><h3>Changes</h3>${m.log.map((u) => `<div class="log"><b>${esc(u.name)}</b> <span class="s">${date(u.at)}</span>${u.lines.length ? `<p class="text">${esc(u.lines.join('\n').slice(0, 800))}</p>` : ''}</div>`).join('')}</section>` : ''}
     </div><div class="right">
       <h2>${esc(m.name)}</h2><p class="s">${esc([m.kind, `by ${m.by}`].filter(Boolean).join(', '))}</p>
+      ${m.adult ? `<p class="s">Marked as adult content${m.ratings ? `: ${esc(m.ratings)}` : ''}</p>` : ''}
       <dl class="nums"><div><dt>Downloads</dt><dd>${num(m.downloads)}</dd></div><div><dt>Likes</dt><dd>${num(m.likes)}</dd></div><div><dt>Changed</dt><dd>${date(m.changed)}</dd></div></dl>
       <div class="row wrap"><button class="chip" data-keep="${m.id}">${saved[m.id] ? `${I.kept}Saved` : `${I.keep}Save for later`}</button><button class="chip" data-url="https://gamebanana.com/mods/${m.id}">Open on GameBanana</button></div>
       <section><h3>${m.files.length > 1 ? 'Versions' : 'Download'}</h3>
@@ -478,15 +491,15 @@ function moreHtml() {
   const used = state.mods.reduce((n, m) => n + m.size, 0);
   return `<div class="cells">
       ${row('Switch on new mods right away', 'They go to the top of the load order', `<input type="checkbox" class="switch" id="auto" aria-label="Switch on new mods right away" ${state.auto ? 'checked' : ''}>`)}
-      ${row('Look for updates every day', state.checkedAt ? `Last checked ${date(state.checkedAt)}` : 'Not checked yet', `<input type="checkbox" class="switch" id="daily" aria-label="Look for updates every day" ${daily ? 'checked' : ''}>`)}</div>
+      ${row('Look for updates every day', state.checkedAt ? `Last checked ${date(state.checkedAt)}` : 'Not checked yet', `<input type="checkbox" class="switch" id="daily" aria-label="Look for updates every day" ${daily ? 'checked' : ''}>`)}
+      ${row('Adult content', adult ? 'Shown, with an 18+ mark' : 'Left out of the lists', `<button class="chip ${T.sure === 'adult' ? 'danger' : ''}" data-do="adult">${adult ? 'Hide' : T.sure === 'adult' ? 'I am 18 or older' : 'Show'}</button>`)}</div>
     <div class="cells">
       ${row('Mod folder', `${size(used)} used${state.free ? `, ${size(state.free)} free on this drive` : ''}`, '<button class="chip" data-do="folder">Open folder</button>')}
       ${row('Remove all mods installed here', 'Also puts the game’s settings file back as it was. Mods of other managers stay', `<button class="chip ${T.sure === 'clear' ? 'danger' : ''}" data-do="clear" ${state.mods.length ? '' : 'disabled'}>${T.sure === 'clear' ? 'Really remove all?' : 'Remove all'}</button>`)}</div>
     <section><h2>Good to know</h2><div class="prose">
       <p><b>Vanilla</b> starts Deadlock without any mods. Mods of other managers are paused too. To pause only those, use the switch under Installed.</p>
       <p><b>Game updates</b> can switch mods off. Start Deadlock from this launcher and they are set up again.</p>
-      <p><b>At your own risk.</b> Valve has no official rules for mods. Skins, sounds and HUD changes are only visible to you.</p>
-      <p><b>Adult content</b> is left out of the lists.</p></div></section>`;
+      <p><b>At your own risk.</b> Valve has no official rules for mods. Skins, sounds and HUD changes are only visible to you.</p></div></section>`;
 }
 
 /* ------------------------------------------------------------------- wiring */
@@ -550,6 +563,13 @@ const DO = {
   forget: () => act('forgetHistory'),
   folder: () => act('folder'),
   clear: () => sure('clear') && act('clear'),
+  adult() {
+    if (!adult && !sure('adult')) return;
+    adult = !adult;
+    Slop.set('adult', adult).catch(() => {});
+    find();
+    findTop();
+  },
   async dmm() {
     if (!(await Slop.start('Deadlock Mod Manager').catch(() => false))) note('Deadlock Mod Manager was not found in the start menu.');
   },
@@ -737,10 +757,11 @@ document.addEventListener('pointerdown', (e) => {
 });
 
 (async () => {
-  const [tab, keep, known, day, icons] = await Promise.all(['tab', 'saved', 'names', 'daily', 'heroes'].map((k) => Slop.get(k)));
+  const [tab, keep, known, day, icons, grown] = await Promise.all(['tab', 'saved', 'names', 'daily', 'heroes', 'adult'].map((k) => Slop.get(k)));
   saved = keep || {};
   names = known || {};
   daily = day !== false;
+  adult = grown === true;
   // Version 1.0.0 kept the heroes without their pictures.
   const fresh = icons?.list?.length && icons.list.every((h) => h[2]);
   heroes = fresh ? icons.list : [];
@@ -751,12 +772,7 @@ document.addEventListener('pointerdown', (e) => {
   });
   onShow(() => state && refresh());
   find();
-  Slop.json(`${API}/Game/20948/TopSubs`)
-    .then((list) => {
-      T.top = list.filter((m) => m._sPeriod === 'week' && m._sModelName === 'Mod' && fine(m)).map((m) => ({ ...card(m), img: m._sImageUrl }));
-      draw();
-    })
-    .catch(() => {});
+  findTop();
   if (fresh && Date.now() - icons.at < 7 * 86400e3) return;
   const list = await Slop.json(`${API}/Mod/Categories?_idCategoryRow=${SKINS}&_sSort=a_to_z&_bShowEmpty=false`).catch(() => null);
   if (!list) return;
