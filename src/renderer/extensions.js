@@ -82,13 +82,25 @@ function extensionsHtml() {
   </div>`;
 }
 
+/** The answer to "Check for new ones". GitHub hands out the old list for up to five minutes after a change. */
+function whatIsNew(list, known) {
+  const names = (some) => some.map((x) => x.name).join(', ');
+  const updates = list.filter((x) => x.update);
+  const added = list.filter((x) => !known.has(x.id));
+  if (updates.length) return `Update available: ${names(updates)}`;
+  if (added.length) return `New: ${names(added)}`;
+  return 'Nothing new. A fresh update can take a few minutes to show up.';
+}
+
 async function lookForExtensions(asked = false) {
   if (extLooking || (!asked && !S.settings.autoFetchCovers)) return;
   extLooking = true;
   extProblem = '';
   if (asked) render();
+  const known = new Set(S.extensions.map((x) => x.id));
   try {
-    await window.slop.call('refreshExtensions');
+    const list = await window.slop.call('refreshExtensions');
+    if (asked) toast(whatIsNew(list, known));
   } catch {
     extProblem = 'The list of extensions could not be loaded. Check your internet connection and try again.';
   }

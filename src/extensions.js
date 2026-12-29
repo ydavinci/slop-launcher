@@ -131,7 +131,7 @@ class Extensions {
     return body;
   }
 
-  /** Look for new extensions and versions. */
+  /** Look for new extensions and versions. Returns the list as it is afterwards. */
   async refresh() {
     const list = JSON.parse(await this.read('index.json', MAX_FILE)).extensions;
     this.store.data.catalogue = list.filter((e) => {
@@ -144,6 +144,7 @@ class Extensions {
     this.store.data.checkedAt = Date.now();
     this.store.save();
     this.on.changed();
+    return this.list();
   }
 
   due() {
